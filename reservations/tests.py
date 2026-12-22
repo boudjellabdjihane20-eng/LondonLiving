@@ -64,4 +64,40 @@ class TestDisponibilite(SimpleTestCase):
             )
         )
 
+from .forms import RechercheChambreForm
 
+
+class TestRechercheChambreForm(SimpleTestCase):
+
+    def test_formulaire_dates_valides(self):
+        form = RechercheChambreForm(data={
+            'ville': 'Alger',
+            'type_logement': 'Studio',
+            'budget_max': '30000',
+            'date_arrivee': '2027-01-01',
+            'date_depart': '2027-01-10',
+        })
+
+        self.assertTrue(form.is_valid())
+
+    def test_formulaire_dates_invalides(self):
+        form = RechercheChambreForm(data={
+            'ville': 'Alger',
+            'type_logement': 'Studio',
+            'budget_max': '30000',
+            'date_arrivee': '2027-01-10',
+            'date_depart': '2027-01-01',
+        })
+
+        self.assertFalse(form.is_valid())
+
+    def test_budget_negatif(self):
+        form = RechercheChambreForm(data={
+            'ville': 'Alger',
+            'type_logement': 'Studio',
+            'budget_max': '-100',
+            'date_arrivee': '2027-01-01',
+            'date_depart': '2027-01-10',
+        })
+
+        self.assertFalse(form.is_valid())

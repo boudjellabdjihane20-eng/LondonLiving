@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>M3 | Liste Accords d'Occupation</title>
+    <style>
+        table{border-collapse: collapse;width:97%;margin:12px auto;}
+        th,td{border:1px solid #777;padding:8px;}
+        th{background:#1b3b6f;color:white;}
+    </style>
+</head>
+<body>
+    <h1>📑 M3 Agent Financier : Liste des Accords d'Occupation (Contrats)</h1>
+    <p><a href="{% url 'dashboard_m3' %}">👉 Aller vers Dashboard Financier</a></p>
+
+    {% if accords %}
+    <table>
+        <tr>
+            <th>Numéro Accord</th>
+            <th>Statut</th>
+            <th>Date début</th>
+            <th>Date fin</th>
+            <th>Loyer convenu (£)</th>
+            <th>Dépôt prévu (£)</th>
+            <th>Action</th>
+        </tr>
+        {% for acc in accords %}
+        <tr>
+            <td>{{acc.numero}}</td>
+            <td>{{acc.get_statut_display}}</td>
+            <td>{{acc.date_debut}}</td>
+            <td>{{acc.date_fin}}</td>
+            <td>{{acc.loyer_convenu}}</td>
+            <td>{{acc.depot_prevu}}</td>
+            <td><a href="{% url 'detail_accord_m3' acc.pk %}">Voir détail</a></td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% else %}
+        <h3>Aucun accord d'occupation dans la base de données</h3>
+        <p>⚠️ Rends-toi sur /admin pour créer des accords de test.</p>
+    {% endif %}
+</body>
+</html>

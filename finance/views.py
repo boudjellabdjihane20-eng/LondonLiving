@@ -1,18 +1,9 @@
 from django.shortcuts import render, get_object_or_404
-from django.contrib.auth.decorators import user_passes_test
 from django.db.models import Sum
 from .models import (AccordOccupation, Echeance, Facture,
                      Paiement, Recu, DepotGarantie)
 
 
-def est_agent_financier_m3(user):
-    """Vérifie si l'utilisateur est bien M3 Agent Financier"""
-    if not user.is_authenticated:
-        return False
-    return user.groups.filter(name="M3_AGENT_FINANCIER").exists()
-
-
-@user_passes_test(est_agent_financier_m3)
 def liste_accords_m3(request):
     """Affiche liste de tous les contrats (accords d'occupation)"""
     accords = AccordOccupation.objects.all().order_by("-date_creation")
@@ -20,7 +11,6 @@ def liste_accords_m3(request):
     return render(request, "finance/liste_accords.html", context)
 
 
-@user_passes_test(est_agent_financier_m3)
 def detail_accord_m3(request, id_accord):
     """Affiche détail complet d'un seul contrat"""
     accord = get_object_or_404(AccordOccupation, pk=id_accord)
@@ -48,7 +38,6 @@ def detail_accord_m3(request, id_accord):
     return render(request, "finance/detail_accord.html", context)
 
 
-@user_passes_test(est_agent_financier_m3)
 def dashboard_m3(request):
     """Dashboard principal M3 avec échéances retards, factures, soldes, dépôts"""
     toutes_echeances = Echeance.objects.all().order_by("-date_exigibilite")

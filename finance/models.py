@@ -38,7 +38,7 @@ class AccordOccupation(models.Model):
     periodicite = models.CharField(max_length=20, verbose_name="Périodicité")
     depot_prevu = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Dépôt garantie prévu (£)")
 
-    # ===== CES CHAMPS SONT BIEN A L'INTERIEUR DE AccordOccupation =====
+   
     chambre = models.ForeignKey("Chambre", on_delete=models.PROTECT)
     occupants = models.ManyToManyField("Etudiant", related_name="liste_accords")
 
@@ -86,7 +86,7 @@ class Facture(models.Model):
 
 
 class Paiement(models.Model):
-    """Enregistrement d'un versement fait par un étudiant"""
+   
     STATUTS_PAIEMENT = [
         ("EN_ATTENTE", "En attente validation"),
         ("VALIDE", "Validé"),

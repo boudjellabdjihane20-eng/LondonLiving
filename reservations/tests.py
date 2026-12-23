@@ -1,4 +1,4 @@
-from django.test import TestCase, self, fichier
+from django.test import TestCase
 
 from datetime import date
 from django.test import SimpleTestCase

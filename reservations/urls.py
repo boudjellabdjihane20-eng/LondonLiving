@@ -11,3 +11,14 @@ urlpatterns = [
         name='recherche_chambres'
     ),
 ]
+path(
+    'candidature/',
+    views.creer_candidature,
+    name='creer_candidature'
+),
+
+path(
+    'mes-candidatures/',
+    views.consulter_candidatures,
+    name='consulter_candidatures'
+),

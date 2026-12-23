@@ -135,17 +135,19 @@ class TestFormulairesCandidature(SimpleTestCase):
         })
         self.assertFalse(form.is_valid())
 
-    def test_document_pdf_valide(self):
-        fichier = SimpleUploadedFile(
-            'justificatif.pdf',
-            b'%PDF-1.4\nContenu de test',
-            content_type='application/pdf'
-    )
+        def test_document_pdf_valide(self):
+            fichier = SimpleUploadedFile(
+               'justificatif.pdf',
+               b'%PDF-1.4\nContenu de test',
+               content_type='application/pdf'
+            )
 
-    form = DocumentJustificatifForm(
-        data={'type_document': 'Identité'},
-        files={'fichier': fichier}
-    )
+            form = DocumentJustificatifForm(
+                data={'type_document': 'Identité'},
+                files={'fichier': fichier}
+            )
+
+            self.assertTrue(form.is_valid())
 
     self.assertTrue(form.is_valid())
 

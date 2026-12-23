@@ -47,3 +47,97 @@ class RechercheChambreForm(forms.Form):
                 )
 
         return cleaned_data
+
+# ==========================================
+# FORMULAIRES DE CANDIDATURE - MODULE M2
+# ==========================================
+
+from django import forms
+
+
+class CandidatureForm(forms.Form):
+
+    type_logement = forms.CharField(
+        label="Type de logement souhaité",
+        max_length=100
+    )
+
+    observations = forms.CharField(
+        label="Observations complémentaires",
+        required=False,
+        widget=forms.Textarea(attrs={'rows': 3})
+    )
+
+
+class PreferenceLogementForm(forms.Form):
+
+    borough = forms.CharField(
+        label="Quartier souhaité",
+        required=False,
+        max_length=100
+    )
+
+    budget_max = forms.DecimalField(
+        label="Budget maximum",
+        required=False,
+        min_value=0
+    )
+
+
+class DocumentJustificatifForm(forms.Form):
+
+    type_document = forms.CharField(
+        label="Type de document",
+        max_length=100
+    )
+
+    fichier = forms.FileField(
+        label="Joindre un document"
+    )
+
+    def clean_fichier(self):
+        fichier = self.cleaned_data.get('fichier')
+
+        if fichier:
+            extensions = ['.pdf', '.jpg', '.jpeg', '.png']
+            extension = fichier.name.lower().rsplit('.', 1)
+
+            if len(extension) < 2 or '.' + extension[-1] not in extensions:
+                raise forms.ValidationError(
+                    "Formats autorisés : PDF, JPG, JPEG et PNG."
+                )
+
+            if fichier.size > 5 * 1024 * 1024:
+                raise forms.ValidationError(
+                    "Le fichier ne doit pas dépasser 5 Mo."
+                )
+
+        return fichier
+
+
+class GarantForm(forms.Form):
+
+    nom = forms.CharField(
+        label="Nom du garant",
+        max_length=100
+    )
+
+    prenom = forms.CharField(
+        label="Prénom du garant",
+        max_length=100
+    )
+
+    telephone = forms.CharField(
+        label="Téléphone",
+        max_length=20
+    )
+
+    email = forms.EmailField(
+        label="Adresse e-mail",
+        required=False
+    )
+
+    adresse = forms.CharField(
+        label="Adresse du garant",
+        widget=forms.Textarea(attrs={'rows': 2})
+    )

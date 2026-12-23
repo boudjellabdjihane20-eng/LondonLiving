@@ -103,10 +103,10 @@ class DocumentJustificatifForm(forms.Form):
         label="Joindre un document"
     )
 
-   def clean_fichier(self):
-    fichier = self.cleaned_data.get('fichier')
+    def clean_fichier(self):
+     fichier = self.cleaned_data.get('fichier')
 
-    if fichier:
+     if fichier:
         extensions = ['.pdf', '.jpg', '.jpeg', '.png']
         extension = fichier.name.lower().rsplit('.', 1)
 
@@ -136,7 +136,7 @@ class DocumentJustificatifForm(forms.Form):
                 "Le contenu du fichier ne correspond pas à son extension."
             )
 
-    return fichier
+     return fichier
 
 
 class GarantForm(forms.Form):

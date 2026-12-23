@@ -141,12 +141,10 @@ class TestFormulairesCandidature(SimpleTestCase):
             b'%PDF-1.4\nContenu de test',
             content_type='application/pdf'
         )
-
         form = DocumentJustificatifForm(
             data={'type_document': 'Identité'},
             files={'fichier': fichier}
         )
-
         self.assertTrue(form.is_valid())
 
     def test_document_extension_invalide(self):
@@ -155,12 +153,10 @@ class TestFormulairesCandidature(SimpleTestCase):
             b'Contenu de test',
             content_type='application/octet-stream'
         )
-
         form = DocumentJustificatifForm(
             data={'type_document': 'Autre'},
             files={'fichier': fichier}
         )
-
         self.assertFalse(form.is_valid())
 
     def test_garant_valide(self):
@@ -171,30 +167,16 @@ class TestFormulairesCandidature(SimpleTestCase):
             'email': 'paul@example.com',
             'adresse': 'London'
         })
-
         self.assertTrue(form.is_valid())
 
-        self.assertFalse(form.is_valid())
-
-    def test_garant_valide(self):
+    def test_garant_telephone_invalide(self):
         form = GarantForm(data={
             'nom': 'Martin',
             'prenom': 'Paul',
-            'telephone': '0550000000',
+            'telephone': 'abc123',
             'email': 'paul@example.com',
             'adresse': 'London'
         })
-
-        self.assertTrue(form.is_valid())
-        def test_garant_telephone_invalide(self):
-            form = GarantForm(data={
-               'nom': 'Martin',
-               'prenom': 'Paul',
-               'telephone': 'abc123',
-               'email': 'paul@example.com',
-               'adresse': 'London'
-            })
-
         self.assertFalse(form.is_valid())
 
     def test_garant_nom_vide(self):
@@ -205,5 +187,4 @@ class TestFormulairesCandidature(SimpleTestCase):
             'email': 'paul@example.com',
             'adresse': 'London'
         })
-
         self.assertFalse(form.is_valid())

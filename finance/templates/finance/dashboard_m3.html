@@ -1,93 +1,103 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <title> Dashboard Finance</title>
-    <style>
-        table{border-collapse: collapse;width:96%;margin:10px 0;}
-        th,td{border:1px solid #888;padding:7px;}
-        th{background:#003366;color:white;}
-        .bloc{margin:25px 8px;}
-    </style>
-</head>
-<body>
-    <h1>💰 Dashboard Agent Financier</h1>
-    <p><a href="{% url 'liste_accords_m3' %}">Voir liste des accords (contrats)</a></p>
+{% extends "finance/base.html" %}
+{% block title %}Tableau de bord — LondonLiving{% endblock %}
+{% block content %}
+<h1>Tableau de bord financier</h1>
+<p class="sous">Situation au {{ aujourd_hui|date:"d/m/Y" }}</p>
 
-    <div class="bloc">
-        <h3>⚠️ Echéances en retard</h3>
-        {% if echeances_retard %}
-        <table>
-            <tr>
-                <th>Date exigibilité</th>
-                <th>Montant dû (£)</th>
-                <th>Statut</th>
-            </tr>
-            {% for ech in echeances_retard %}
-            <tr>
-                <td>{{ech.date_exigibilite}}</td>
-                <td>{{ech.montant_du}}</td>
-                <td>{{ech.get_statut_display}}</td>
-            </tr>
-            {% endfor %}
-        </table>
-        {% else %}
-            <p>Aucune échéance en retard.</p>
-        {% endif %}
-    </div>
+<div class="kpis">
+    <div class="kpi"><span>Total facturé</span><strong>{{ total_du|floatformat:2 }} £</strong></div>
+    <div class="kpi vert"><span>Total encaissé</span><strong>{{ total_regle|floatformat:2 }} £</strong></div>
+    <div class="kpi rouge"><span>Impayé</span><strong>{{ total_impaye|floatformat:2 }} £</strong></div>
+    <div class="kpi"><span>Taux de recouvrement</span><strong>{{ taux_recouvrement }} %</strong></div>
+    <div class="kpi orange"><span>Échéances en retard</span><strong>{{ nb_retards }}</strong></div>
+    <div class="kpi orange"><span>Montant en retard</span><strong>{{ montant_retard|floatformat:2 }} £</strong></div>
+    <div class="kpi"><span>Contrats</span><strong>{{ nb_accords }} ({{ nb_accords_actifs }} actifs)</strong></div>
+    <div class="kpi"><span>Cautions suivies</span><strong>{{ total_cautions|floatformat:2 }} £</strong></div>
+</div>
 
-    <div class="bloc">
-        <h3>Factures et calcul des soldes restants</h3>
-        {% if factures_solde %}
-        <table>
-            <tr>
-                <th>Numéro facture</th>
-                <th>Montant total (£)</th>
-                <th>Somme payée (£)</th>
-                <th><strong>Solde restant dû (£)</strong></th>
-                <th>Statut facture</th>
-            </tr>
-            {% for item in factures_solde %}
-            <tr>
-                <td>{{item.facture.numero}}</td>
-                <td>{{item.facture.montant_total}}</td>
-                <td>{{item.somme_payee}}</td>
-                <td><strong>{{item.solde_restant}}</strong></td>
-                <td>{{item.facture.get_statut_display}}</td>
-            </tr>
-            {% endfor %}
-        </table>
-        {% else %}
-            <p>Aucune facture enregistrée.</p>
-        {% endif %}
-    </div>
+<div class="card">
+    <h2>Échéances en retard</h2>
+    {% if echeances_retard %}
+    <table>
+        <tr><th>Contrat</th><th>Exigibilité</th><th>Montant dû (£)</th><th>Statut</th><th></th></tr>
+        {% for ech in echeances_retard %}
+        <tr>
+            <td>{{ ech.accord.numero }}</td>
+            <td>{{ ech.date_exigibilite|date:"d/m/Y" }}</td>
+            <td>{{ ech.montant_du|floatformat:2 }}</td>
+            <td><span class="pill pill-{{ ech.statut|lower }}">{{ ech.get_statut_display }}</span></td>
+            <td><a class="btn btn-clair" href="{% url 'detail_accord_m3' ech.accord_id %}">Voir</a></td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% else %}
+        <p class="vide">Aucune échéance en retard.</p>
+    {% endif %}
+</div>
 
-    <div class="bloc">
-        <h3>Suivi des Dépôts de Garantie (caution)</h3>
-        {% if depots_garantie %}
-        <table>
-            <tr>
-                <th>Accord n°</th>
-                <th>Montant initial (£)</th>
-                <th>Montant retenu (£)</th>
-                <th>Montant restitué (£)</th>
-                <th>Statut dépôt</th>
-            </tr>
-            {% for dep in depots_garantie %}
-            <tr>
-                <td>{{dep.accord.numero}}</td>
-                <td>{{dep.montant_initial}}</td>
-                <td>{{dep.montant_retenu|default:"—"}}</td>
-                <td>{{dep.montant_restitue|default:"—"}}</td>
-                <td>{{dep.get_statut_display}}</td>
-            </tr>
-            {% endfor %}
-        </table>
-        {% else %}
-            <p>Aucun dépôt de garantie dans la base.</p>
-        {% endif %}
-    </div>
+<div class="card">
+    <h2>Factures et soldes</h2>
+    {% if factures_solde %}
+    <table>
+        <tr><th>Facture</th><th>Contrat</th><th>Total (£)</th><th>Payé (£)</th><th>Solde (£)</th><th>Statut</th><th></th></tr>
+        {% for item in factures_solde %}
+        <tr>
+            <td>{{ item.facture.numero }}</td>
+            <td>{{ item.facture.echeance.accord.numero }}</td>
+            <td>{{ item.facture.montant_total|floatformat:2 }}</td>
+            <td>{{ item.somme_payee|floatformat:2 }}</td>
+            <td><strong>{{ item.solde_restant|floatformat:2 }}</strong></td>
+            <td><span class="pill pill-{{ item.facture.statut|lower }}">{{ item.facture.get_statut_display }}</span></td>
+            <td>
+                {% if item.solde_restant > 0 %}
+                    <a class="btn btn-vert" href="{% url 'enregistrer_paiement_m3' item.facture.pk %}">Encaisser</a>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% else %}
+        <p class="vide">Aucune facture enregistrée.</p>
+    {% endif %}
+</div>
 
-</body>
-</html>
+<div class="card">
+    <h2>Derniers paiements</h2>
+    {% if paiements_recents %}
+    <table>
+        <tr><th>Date</th><th>Facture</th><th>Montant (£)</th><th>Moyen</th><th>Statut</th></tr>
+        {% for p in paiements_recents %}
+        <tr>
+            <td>{{ p.date|date:"d/m/Y" }}</td>
+            <td>{{ p.facture.numero }}</td>
+            <td>{{ p.montant|floatformat:2 }}</td>
+            <td>{{ p.moyen }}</td>
+            <td><span class="pill pill-{{ p.statut|lower }}">{{ p.get_statut_display }}</span></td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% else %}
+        <p class="vide">Aucun paiement enregistré.</p>
+    {% endif %}
+</div>
 
+<div class="card">
+    <h2>Cautions (dépôts de garantie)</h2>
+    {% if depots_garantie %}
+    <table>
+        <tr><th>Contrat</th><th>Initial (£)</th><th>Retenu (£)</th><th>Restitué (£)</th><th>Statut</th></tr>
+        {% for dep in depots_garantie %}
+        <tr>
+            <td>{{ dep.accord.numero }}</td>
+            <td>{{ dep.montant_initial|floatformat:2 }}</td>
+            <td>{{ dep.montant_retenu|floatformat:2|default:"—" }}</td>
+            <td>{{ dep.montant_restitue|floatformat:2|default:"—" }}</td>
+            <td><span class="pill pill-{{ dep.statut|lower }}">{{ dep.get_statut_display }}</span></td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% else %}
+        <p class="vide">Aucune caution enregistrée.</p>
+    {% endif %}
+</div>
+{% endblock %}

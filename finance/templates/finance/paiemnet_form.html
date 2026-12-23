@@ -1,0 +1,30 @@
+{% extends "finance/base.html" %}
+{% block title %}Encaissement {{ facture.numero }}{% endblock %}
+{% block content %}
+<h1>Encaisser la facture {{ facture.numero }}</h1>
+<p class="sous">Contrat {{ accord.numero }} — échéance du {{ facture.echeance.date_exigibilite|date:"d/m/Y" }}</p>
+
+<div class="grille2">
+    <div class="card">
+        <h2>Résumé</h2>
+        <p><strong>Montant total :</strong> {{ facture.montant_total|floatformat:2 }} £</p>
+        <p><strong>Date limite :</strong> {{ facture.date_limite|date:"d/m/Y" }}</p>
+        <p><strong>Solde restant :</strong> <strong>{{ solde_restant|floatformat:2 }} £</strong></p>
+    </div>
+
+    <div class="card">
+        <h2>Nouveau paiement</h2>
+        <form method="post">
+            {% csrf_token %}
+            {% for field in form %}
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.errors %}<div style="color:#b91c1c;font-size:13px;">{{ field.errors|striptags }}</div>{% endif %}
+                <div style="height:10px;"></div>
+            {% endfor %}
+            <button class="btn btn-vert" type="submit">Enregistrer le paiement</button>
+            <a class="btn btn-clair" href="{% url 'detail_accord_m3' accord.pk %}">Annuler</a>
+        </form>
+    </div>
+</div>
+{% endblock %}

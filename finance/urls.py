@@ -1,11 +1,16 @@
 from django.urls import path
-from . import views
 from django.views.generic import RedirectView
 
+from . import views
+
 urlpatterns = [
-    # Cette ligne nouvelle : quand on va sur /finance/, redirige vers /finance/accords/
-    path('', RedirectView.as_view(pattern_name="liste_accords_m3")),
+    path("", RedirectView.as_view(pattern_name="liste_accords_m3", permanent=False)),
     path("accords/", views.liste_accords_m3, name="liste_accords_m3"),
     path("accords/<int:id_accord>/", views.detail_accord_m3, name="detail_accord_m3"),
+    path("accords/<int:id_accord>/contrat/", views.contrat_imprimable_m3, name="contrat_imprimable_m3"),
+    path("factures/<int:id_facture>/paiement/", views.enregistrer_paiement, name="enregistrer_paiement_m3"),
+    path("export/factures.csv", views.export_factures_csv, name="export_factures_csv_m3"),
     path("dashboard/", views.dashboard_m3, name="dashboard_m3"),
+    path("accords/<int:id_accord>/statut/", views.changer_statut_accord_m3, name="changer_statut_accord_m3"),
+
 ]

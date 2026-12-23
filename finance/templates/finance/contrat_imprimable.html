@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Contrat {{ accord.numero }}</title>
+<style>
+    body{font-family:"Times New Roman",serif;color:#111;margin:36px;font-size:13px;line-height:1.5;}
+    h1{font-size:18px;text-align:center;margin-bottom:4px;}
+    .entete{text-align:center;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:22px;}
+    .entete p{margin:2px 0;font-size:12px;}
+    h2{font-size:14px;margin:20px 0 8px;border-bottom:1px solid #999;padding-bottom:4px;}
+    table{border-collapse:collapse;width:100%;margin-top:8px;font-size:12px;}
+    th,td{border:1px solid #999;padding:5px 7px;text-align:left;}
+    .ligne{display:flex;gap:40px;margin:4px 0;}
+    .signatures{display:flex;justify-content:space-between;margin-top:60px;}
+    .signatures div{width:45%;border-top:1px solid #111;padding-top:6px;text-align:center;font-size:12px;}
+    .barre{position:fixed;top:12px;right:16px;}
+    .barre button{background:#0f2f5c;color:#fff;border:none;padding:9px 16px;border-radius:7px;cursor:pointer;font-size:13px;}
+    @media print{.barre{display:none;} body{margin:12mm;}}
+</style>
+</head>
+<body>
+<div class="barre"><button onclick="window.print()">Imprimer / Enregistrer en PDF</button></div>
+
+<div class="entete">
+    <h1>CONTRAT D'OCCUPATION DE LOGEMENT</h1>
+    <p>London Student Living — Gestion locative étudiante</p>
+    <p>Référence : {{ accord.numero }} — édité le {{ date_edition|date:"d/m/Y" }}</p>
+</div>
+
+<h2>1. Parties</h2>
+<p><strong>Bailleur :</strong> London Student Living</p>
+<p><strong>Locataire(s) :</strong>
+{% for etu in accord.occupants.all %}{{ etu.prenom }} {{ etu.nom }} (n° {{ etu.numero_etudiant }}){% if not forloop.last %}, {% endif %}{% empty %}non renseigné{% endfor %}
+</p>
+
+<h2>2. Logement</h2>
+<p>Chambre n° {{ accord.chambre.numero }} — code {{ accord.chambre.code }}.</p>
+
+<h2>3. Durée</h2>
+<p>Du {{ accord.date_debut|date:"d/m/Y" }} au {{ accord.date_fin|date:"d/m/Y" }}.</p>
+
+<h2>4. Conditions financières</h2>
+<p>Loyer convenu : {{ accord.loyer_convenu|floatformat:2 }} £, périodicité {{ accord.periodicite }}.</p>
+<p>Dépôt de garantie prévu : {{ accord.depot_prevu|floatformat:2 }} £.</p>
+
+<h2>5. Échéancier des loyers</h2>
+<table>
+    <tr><th>Exigibilité</th><th>Période couverte</th><th>Montant dû (£)</th></tr>
+    {% for ech in echeances_contrat %}
+    <tr>
+        <td>{{ ech.date_exigibilite|date:"d/m/Y" }}</td>
+        <td>{{ ech.periode_debut|date:"d/m/Y" }} → {{ ech.periode_fin|date:"d/m/Y" }}</td>
+        <td>{{ ech.montant_du|floatformat:2 }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="3">Aucune échéance enregistrée.</td></tr>
+    {% endfor %}
+</table>
+
+<h2>6. Dépôt de garantie</h2>
+{% if depot_garantie %}
+<p>Statut : {{ depot_garantie.get_statut_display }} — montant initial {{ depot_garantie.montant_initial|floatformat:2 }} £.</p>
+{% else %}
+<p>Dépôt de garantie non encore enregistré.</p>
+{% endif %}
+
+<h2>7. Signatures</h2>
+<div class="signatures">
+    <div>Le bailleur<br>London Student Living</div>
+    <div>Le locataire<br>{{ accord.occupants.first.prenom }} {{ accord.occupants.first.nom }}</div>
+</div>
+</body>
+</html>

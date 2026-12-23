@@ -1,44 +1,63 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <title>M3 | Liste Accords d'Occupation</title>
-    <style>
-        table{border-collapse: collapse;width:97%;margin:12px auto;}
-        th,td{border:1px solid #777;padding:8px;}
-        th{background:#1b3b6f;color:white;}
-    </style>
-</head>
-<body>
-    <h1>📑Agent Financier : Liste des Accords d'Occupation (Contrats)</h1>
-    <p><a href="{% url 'dashboard_m3' %}">👉 Aller vers Dashboard Financier</a></p>
+{% extends "finance/base.html" %}
+{% block title %}Contrats - LondonLiving{% endblock %}
+{% block content %}
+<h1>Contrats d'occupation</h1>
+<p class="sous">{{ total_accords }} contrat(s) trouvé(s)</p>
+
+<div class="card">
+    <form class="filtres" method="get">
+        <div>
+            <label for="q">Recherche (numéro, chambre, étudiant)</label>
+            <input class="champ" type="text" id="q" name="q" value="{{ q }}" placeholder="ACC-001, A101, Benali">
+        </div>
+        <div>
+            <label for="statut">Statut</label>
+            <select class="champ" id="statut" name="statut">
+                <option value="">Tous</option>
+                {% for code, libelle in statuts %}
+                    <option value="{{ code }}" {% if statut == code %}selected{% endif %}>{{ libelle }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button class="btn" type="submit">Filtrer</button>
+        <a class="btn btn-clair" href="{% url 'liste_accords_m3' %}">Réinitialiser</a>
+    </form>
 
     {% if accords %}
     <table>
         <tr>
-            <th>Numéro Accord</th>
+            <th>Numéro</th>
             <th>Statut</th>
-            <th>Date début</th>
-            <th>Date fin</th>
-            <th>Loyer convenu (£)</th>
+            <th>Chambre</th>
+            <th>Période</th>
+            <th>Loyer (£)</th>
             <th>Dépôt prévu (£)</th>
             <th>Action</th>
         </tr>
         {% for acc in accords %}
         <tr>
-            <td>{{acc.numero}}</td>
-            <td>{{acc.get_statut_display}}</td>
-            <td>{{acc.date_debut}}</td>
-            <td>{{acc.date_fin}}</td>
-            <td>{{acc.loyer_convenu}}</td>
-            <td>{{acc.depot_prevu}}</td>
-            <td><a href="{% url 'detail_accord_m3' acc.pk %}">Voir détail</a></td>
+            <td><strong>{{ acc.numero }}</strong></td>
+            <td><span class="pill pill-{{ acc.statut|lower }}">{{ acc.get_statut_display }}</span></td>
+            <td>{{ acc.chambre.code }}</td>
+            <td>{{ acc.date_debut|date:"d/m/Y" }} → {{ acc.date_fin|date:"d/m/Y" }}</td>
+            <td>{{ acc.loyer_convenu|floatformat:2 }}</td>
+            <td>{{ acc.depot_prevu|floatformat:2 }}</td>
+            <td><a class="btn" href="{% url 'detail_accord_m3' acc.pk %}">Détail</a></td>
         </tr>
         {% endfor %}
     </table>
+
+    <div class="pagination">
+        {% if page_obj.has_previous %}
+            <a href="?q={{ q }}&statut={{ statut }}&page={{ page_obj.previous_page_number }}">‹ Précédent</a>
+        {% endif %}
+        <span class="actif">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}
+            <a href="?q={{ q }}&statut={{ statut }}&page={{ page_obj.next_page_number }}">Suivant ›</a>
+        {% endif %}
+    </div>
     {% else %}
-        <h3>Aucun accord d'occupation dans la base de données</h3>
-        <p>⚠️ Rends-toi sur /admin pour créer des accords de test.</p>
+        <p class="vide">Aucun contrat ne correspond à cette recherche.</p>
     {% endif %}
-</body>
-</html>
+</div>
+{% endblock %}

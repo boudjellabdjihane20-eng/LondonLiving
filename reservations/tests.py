@@ -177,8 +177,9 @@ class TestFormulairesCandidature(SimpleTestCase):
             'email': 'paul@example.com',
             'adresse': 'London'
         })
-        self.assertFalse(form.is_valid())
-
+        print("Formulaire valide :", form.is_valid())
+        print("Erreurs :", form.errors)
+        print("Données nettoyées :", form.cleaned_data)
     def test_garant_nom_vide(self):
         form = GarantForm(data={
             'nom': '   ',

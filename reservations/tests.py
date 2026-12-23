@@ -186,3 +186,24 @@ class TestFormulairesCandidature(SimpleTestCase):
         })
 
         self.assertTrue(form.is_valid())
+        def test_garant_telephone_invalide(self):
+            form = GarantForm(data={
+               'nom': 'Martin',
+               'prenom': 'Paul',
+               'telephone': 'abc123',
+               'email': 'paul@example.com',
+               'adresse': 'London'
+            })
+
+        self.assertFalse(form.is_valid())
+
+    def test_garant_nom_vide(self):
+        form = GarantForm(data={
+            'nom': '   ',
+            'prenom': 'Paul',
+            'telephone': '0550000000',
+            'email': 'paul@example.com',
+            'adresse': 'London'
+        })
+
+        self.assertFalse(form.is_valid())

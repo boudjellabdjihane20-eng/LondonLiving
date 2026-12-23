@@ -104,40 +104,38 @@ class DocumentJustificatifForm(forms.Form):
     )
 
     def clean_fichier(self):
-     fichier = self.cleaned_data.get('fichier')
+        fichier = self.cleaned_data.get('fichier')
 
-     if fichier:
-        extensions = ['.pdf', '.jpg', '.jpeg', '.png']
-        extension = fichier.name.lower().rsplit('.', 1)
+        if fichier:
+            extensions = ['.pdf', '.jpg', '.jpeg', '.png']
+            extension = fichier.name.lower().rsplit('.', 1)
 
-        if len(extension) < 2 or '.' + extension[-1] not in extensions:
-            raise forms.ValidationError(
-                "Formats autorisés : PDF, JPG, JPEG et PNG."
-            )
+            if len(extension) < 2 or '.' + extension[-1] not in extensions:
+                raise forms.ValidationError(
+                    "Formats autorisés : PDF, JPG, JPEG et PNG."
+                )
 
-        if fichier.size > 5 * 1024 * 1024:
-            raise forms.ValidationError(
-                "Le fichier ne doit pas dépasser 5 Mo."
-            )
+            if fichier.size > 5 * 1024 * 1024:
+                raise forms.ValidationError(
+                    "Le fichier ne doit pas dépasser 5 Mo."
+                )
 
-        # Vérification de la signature du fichier
-        signature = fichier.read(8)
-        fichier.seek(0)
+            signature = fichier.read(8)
+            fichier.seek(0)
 
-        signatures = {
-            '.pdf': signature.startswith(b'%PDF-'),
-            '.jpg': signature.startswith(b'\xff\xd8\xff'),
-            '.jpeg': signature.startswith(b'\xff\xd8\xff'),
-            '.png': signature.startswith(b'\x89PNG\r\n\x1a\n'),
-        }
+            signatures = {
+                '.pdf': signature.startswith(b'%PDF-'),
+                '.jpg': signature.startswith(b'\xff\xd8\xff'),
+                '.jpeg': signature.startswith(b'\xff\xd8\xff'),
+                '.png': signature.startswith(b'\x89PNG\r\n\x1a\n'),
+            }
 
-        if not signatures['.' + extension[-1]]:
-            raise forms.ValidationError(
-                "Le contenu du fichier ne correspond pas à son extension."
-            )
+            if not signatures['.' + extension[-1]]:
+                raise forms.ValidationError(
+                    "Le contenu du fichier ne correspond pas à son extension."
+                )
 
-     return fichier
-
+        return fichier
 
 class GarantForm(forms.Form):
 

@@ -101,3 +101,75 @@ class TestRechercheChambreForm(SimpleTestCase):
         })
 
         self.assertFalse(form.is_valid())
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+
+from .forms import (
+    CandidatureForm,
+    PreferenceLogementForm,
+    DocumentJustificatifForm,
+    GarantForm,
+)
+
+
+class TestFormulairesCandidature(SimpleTestCase):
+
+    def test_candidature_valide(self):
+        form = CandidatureForm(data={
+            'type_logement': 'Studio',
+            'observations': 'Proche de l université'
+        })
+        self.assertTrue(form.is_valid())
+
+    def test_preference_valide(self):
+        form = PreferenceLogementForm(data={
+            'borough': 'London',
+            'budget_max': '30000'
+        })
+        self.assertTrue(form.is_valid())
+
+    def test_budget_preference_negatif(self):
+        form = PreferenceLogementForm(data={
+            'borough': 'London',
+            'budget_max': '-100'
+        })
+        self.assertFalse(form.is_valid())
+
+    def test_document_pdf_valide(self):
+        fichier = SimpleUploadedFile(
+            'justificatif.pdf',
+            b'Contenu de test',
+            content_type='application/pdf'
+        )
+
+        form = DocumentJustificatifForm(
+            data={'type_document': 'Identité'},
+            files={'fichier': fichier}
+        )
+
+        self.assertTrue(form.is_valid())
+
+    def test_document_extension_invalide(self):
+        fichier = SimpleUploadedFile(
+            'document.exe',
+            b'Contenu de test',
+            content_type='application/octet-stream'
+        )
+
+        form = DocumentJustificatifForm(
+            data={'type_document': 'Autre'},
+            files={'fichier': fichier}
+        )
+
+        self.assertFalse(form.is_valid())
+
+    def test_garant_valide(self):
+        form = GarantForm(data={
+            'nom': 'Martin',
+            'prenom': 'Paul',
+            'telephone': '0550000000',
+            'email': 'paul@example.com',
+            'adresse': 'London'
+        })
+
+        self.assertTrue(form.is_valid())

@@ -1,6 +1,6 @@
 
 from django import forms
-
+from django.utils import timezone
 
 class RechercheChambreForm(forms.Form):
 
@@ -47,7 +47,15 @@ class RechercheChambreForm(forms.Form):
                 )
 
         return cleaned_data
+    def clean_date_arrivee(self):
+        date_arrivee = self.cleaned_data.get('date_arrivee')
 
+        if date_arrivee and date_arrivee < timezone.localdate():
+           raise forms.ValidationError(
+               "La date d'arrivée ne peut pas être dans le passé."
+           )
+  
+        return date_arrivee
 # ==========================================
 # FORMULAIRES DE CANDIDATURE - MODULE M2
 # ==========================================

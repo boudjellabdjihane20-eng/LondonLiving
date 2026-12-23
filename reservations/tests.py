@@ -1,4 +1,4 @@
-from django.test import TestCase
+from django.test import TestCase, self, fichier
 
 from datetime import date
 from django.test import SimpleTestCase
@@ -138,16 +138,16 @@ class TestFormulairesCandidature(SimpleTestCase):
     def test_document_pdf_valide(self):
         fichier = SimpleUploadedFile(
             'justificatif.pdf',
-            b'Contenu de test',
+            b'%PDF-1.4\nContenu de test',
             content_type='application/pdf'
-        )
+    )
 
-        form = DocumentJustificatifForm(
-            data={'type_document': 'Identité'},
-            files={'fichier': fichier}
-        )
+    form = DocumentJustificatifForm(
+        data={'type_document': 'Identité'},
+        files={'fichier': fichier}
+    )
 
-        self.assertTrue(form.is_valid())
+    self.assertTrue(form.is_valid())
 
     def test_document_extension_invalide(self):
         fichier = SimpleUploadedFile(

@@ -135,21 +135,19 @@ class TestFormulairesCandidature(SimpleTestCase):
         })
         self.assertFalse(form.is_valid())
 
-        def test_document_pdf_valide(self):
-            fichier = SimpleUploadedFile(
-               'justificatif.pdf',
-               b'%PDF-1.4\nContenu de test',
-               content_type='application/pdf'
-            )
+    def test_document_pdf_valide(self):
+        fichier = SimpleUploadedFile(
+            'justificatif.pdf',
+            b'%PDF-1.4\nContenu de test',
+            content_type='application/pdf'
+        )
 
-            form = DocumentJustificatifForm(
-                data={'type_document': 'Identité'},
-                files={'fichier': fichier}
-            )
+        form = DocumentJustificatifForm(
+            data={'type_document': 'Identité'},
+            files={'fichier': fichier}
+        )
 
-            self.assertTrue(form.is_valid())
-
-    self.assertTrue(form.is_valid())
+        self.assertTrue(form.is_valid())
 
     def test_document_extension_invalide(self):
         fichier = SimpleUploadedFile(
@@ -162,6 +160,19 @@ class TestFormulairesCandidature(SimpleTestCase):
             data={'type_document': 'Autre'},
             files={'fichier': fichier}
         )
+
+        self.assertFalse(form.is_valid())
+
+    def test_garant_valide(self):
+        form = GarantForm(data={
+            'nom': 'Martin',
+            'prenom': 'Paul',
+            'telephone': '0550000000',
+            'email': 'paul@example.com',
+            'adresse': 'London'
+        })
+
+        self.assertTrue(form.is_valid())
 
         self.assertFalse(form.is_valid())
 

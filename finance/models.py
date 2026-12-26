@@ -176,7 +176,7 @@ class EtatDesLieux(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.get_type_etat_display()} du {self.date_constat:%d/%m/%Y} — accord {self.accord.numero}"
+        return f"{self.get_type_etat_display()} du {self.date_constat.strftime('%d/%m/%Y')} — accord {self.accord.numero}"
 
     @property
     def est_entree(self):

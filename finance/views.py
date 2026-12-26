@@ -1,7 +1,7 @@
 
 import csv
-from datetime import timedelta
-from decimal import Decimal
+from datetime import datetime, timedelta
+from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.core.paginator import Paginator
@@ -11,7 +11,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from .forms import PaiementForm
-from .models import AccordOccupation, DepotGarantie, Echeance, Facture, Paiement, Recu
+from .models import (AccordOccupation, DepotGarantie, Echeance, EtatDesLieux,
+                     Facture, LigneEtatDesLieux, Paiement, Recu)
 from .service import (changer_statut, depot_a_restituer, echeance_en_retard,
                        generer_echeancier, ligne_facture, mettre_a_jour_statuts,
                        montant_retard_total, reste_echeance, solde_restant,
@@ -83,6 +84,7 @@ def detail_accord_m3(request, id_accord):
         "total_solde": total_du - total_regle,
         "paiements": paiements,
         "depot_garantie": DepotGarantie.objects.filter(accord=accord).first(),
+        "etats_des_lieux": accord.etats_des_lieux.prefetch_related("lignes"),
         "transitions": transitions_possibles(accord),
         "aujourd_hui": timezone.localdate(),
     }
@@ -270,31 +272,142 @@ def relance_m3(request, id_echeance):
     return render(request, "finance/relance.html", context)
 
 
+LIGNES_ETAT_DES_LIEUX = [
+    ("Chambre", "État général de la pièce"),
+    ("Chambre", "Lit et matelas"),
+    ("Chambre", "Armoire"),
+    ("Chambre", "Bureau"),
+    ("Chambre", "Chaise"),
+    ("Chambre", "Radiateur"),
+    ("Chambre", "Éclairage"),
+    ("Chambre", "Prises électriques"),
+    ("Chambre", "Peinture des murs"),
+    ("Chambre", "Sol / moquette"),
+    ("Chambre", "Rideaux"),
+    ("Salle de bain", "État général de la pièce"),
+    ("Cuisine", "État général de la pièce"),
+    ("Entrée / couloir", "État général de la pièce"),
+    ("Fenêtres", "Vitrage et fermeture"),
+    ("Portes et serrures", "Ouverture et clé"),
+]
+
+
+def _date_saisie(valeur):
+    try:
+        return datetime.strptime(valeur, "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return timezone.localdate()
+
+
+def _entier_saisi(valeur):
+    try:
+        return max(int(valeur), 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _montant_saisi(valeur):
+    try:
+        montant = Decimal(valeur)
+    except (TypeError, InvalidOperation):
+        return ZERO
+    return montant if montant > 0 else ZERO
+
+
 def etat_des_lieux_m3(request, id_accord):
     accord = get_object_or_404(
         AccordOccupation.objects.select_related("chambre").prefetch_related("occupants"),
         pk=id_accord,
     )
-    type_etat = request.GET.get("type", "ENTREE").upper()
+    type_etat = (request.POST.get("type_etat") or request.GET.get("type") or "ENTREE").upper()
     if type_etat not in ("ENTREE", "SORTIE"):
         type_etat = "ENTREE"
 
+    constat = None
+    id_constat = request.POST.get("constat") or request.GET.get("constat")
+    if id_constat:
+        constat = EtatDesLieux.objects.filter(pk=id_constat, accord=accord).first()
+
     depot = DepotGarantie.objects.filter(accord=accord).first()
+
+    if request.method == "POST":
+        date_constat = _date_saisie(request.POST.get("date_constat"))
+        constat, cree = EtatDesLieux.objects.update_or_create(
+            accord=accord,
+            type_etat=type_etat,
+            date_constat=date_constat,
+            defaults={
+                "releve_electricite": (request.POST.get("releve_electricite") or "").strip()[:30],
+                "releve_eau": (request.POST.get("releve_eau") or "").strip()[:30],
+                "nb_cles": _entier_saisi(request.POST.get("nb_cles")),
+                "observations": (request.POST.get("observations") or "").strip(),
+                "signe_bailleur": request.POST.get("signe_bailleur") == "on",
+                "signe_locataire": request.POST.get("signe_locataire") == "on",
+            },
+        )
+        constat.lignes.all().delete()
+        for index, (piece, element) in enumerate(LIGNES_ETAT_DES_LIEUX, start=1):
+            etat = request.POST.get(f"etat_{index}", "CONFORME")
+            if etat not in ("CONFORME", "DEGRADE", "ABSENT"):
+                etat = "CONFORME"
+            LigneEtatDesLieux.objects.create(
+                etat_des_lieux=constat,
+                piece=piece,
+                element=element,
+                etat=etat,
+                commentaire=(request.POST.get(f"commentaire_{index}") or "").strip()[:200],
+                montant_estime=_montant_saisi(request.POST.get(f"montant_{index}")),
+            )
+        if type_etat == "SORTIE" and depot is not None:
+            impayes = sum((reste_echeance(ech) for ech in accord.echeances.all()), ZERO)
+            depot.montant_retenu = constat.total_dommages
+            depot.montant_restitue = depot_a_restituer(depot, impayes)
+            if not depot.motif_retenue:
+                depot.motif_retenue = "Dommages constatés sortie du {}".format(
+                    date_constat.strftime("%d/%m/%Y")
+                )
+            depot.save(update_fields=["montant_retenu", "montant_restitue", "motif_retenue"])
+
+        messages.success(
+            request,
+            "État des lieux ({}) du {} enregistré : {} ligne(s), {:.2f} £ de dommages.".format(
+                "entrée" if type_etat == "ENTREE" else "sortie",
+                date_constat.strftime("%d/%m/%Y"),
+                constat.lignes.count(),
+                constat.total_dommages,
+            ),
+        )
+        return redirect("detail_accord_m3", id_accord=accord.pk)
+
+    enregistrees = {}
+    if constat:
+        enregistrees = {(ligne.piece, ligne.element): ligne for ligne in constat.lignes.all()}
+
+    lignes = []
+    piece_precedente = None
+    for index, (piece, element) in enumerate(LIGNES_ETAT_DES_LIEUX, start=1):
+        existante = enregistrees.get((piece, element))
+        lignes.append({
+            "index": index,
+            "piece": piece,
+            "element": element,
+            "nouvelle_piece": piece != piece_precedente,
+            "etat": existante.etat if existante else "CONFORME",
+            "commentaire": existante.commentaire if existante else "",
+            "montant": existante.montant_estime if existante else ZERO,
+        })
+        piece_precedente = piece
+
+    depot = DepotGarantie.objects.filter(accord=accord).first()
+    impayes = sum((reste_echeance(ech) for ech in accord.echeances.all()), ZERO)
     context = {
         "accord": accord,
         "type_etat": type_etat,
         "libelle_type": "Entrée" if type_etat == "ENTREE" else "Sortie",
-        "pieces": [
-            "Chambre", "Salle de bain", "Cuisine", "Entrée / couloir",
-            "Fenêtres", "Portes et serrures",
-        ],
-        "elements": [
-            "Lit et matelas", "Armoire", "Bureau", "Chaise", "Radiateur",
-            "Éclairage", "Prises électriques", "Peinture des murs",
-            "Sol / moquette", "Rideaux",
-        ],
+        "constat": constat,
+        "lignes": lignes,
         "depot_garantie": depot,
-        "depot_restituable": depot_a_restituer(depot),
+        "depot_restituable": depot_a_restituer(depot, impayes),
         "date_edition": timezone.localdate(),
     }
     return render(request, "finance/etat_des_lieux.html", context)

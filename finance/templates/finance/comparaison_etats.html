@@ -1,0 +1,47 @@
+{% extends "finance/base.html" %}
+{% block content %}
+<a class="btn btn-clair" href="{% url 'detail_accord_m3' accord.pk %}">← Retour au contrat</a>
+<div class="card">
+    <h2>Comparaison entrée / sortie — {{ accord.numero }}</h2>
+
+    <div class="kpis">
+        <div class="kpi"><div>Entrée</div><strong>{{ entree.date_constat|date:"d/m/Y"|default:"—" }}</strong></div>
+        <div class="kpi"><div>Sortie</div><strong>{{ sortie.date_constat|date:"d/m/Y"|default:"—" }}</strong></div>
+        <div class="kpi orange"><div>Éléments dégradés ou manquants</div><strong>{{ nb_changes }}</strong></div>
+        <div class="kpi rouge"><div>Dommages constatés</div><strong>{{ total_dommages|floatformat:2 }} £</strong></div>
+        <div class="kpi vert"><div>Dépôt à restituer</div><strong>{{ restitution|floatformat:2 }} £</strong></div>
+    </div>
+
+    {% if not entree %}
+        <p class="msg msg-erreur">Aucun état des lieux d'entrée enregistré : la comparaison n'est pas possible. Saisis d'abord l'état des lieux d'entrée.</p>
+        <a class="btn" href="{% url 'etat_des_lieux_m3' accord.pk %}?type=ENTREE">Saisir l'état des lieux d'entrée</a>
+    {% elif not sortie %}
+        <p class="msg">Aucun état des lieux de sortie : il n'y a rien à comparer pour l'instant.</p>
+        <a class="btn" href="{% url 'etat_des_lieux_m3' accord.pk %}?type=SORTIE">Saisir l'état des lieux de sortie</a>
+    {% else %}
+        <table>
+            <thead>
+                <tr><th>Pièce</th><th>Élément</th><th>À l'entrée</th><th>À la sortie</th><th>Évolution</th><th>Commentaire</th><th>Montant</th></tr>
+            </thead>
+            <tbody>
+                {% for ligne in lignes %}
+                <tr>
+                    <td>{{ ligne.piece }}</td>
+                    <td>{{ ligne.element }}</td>
+                    <td>{{ ligne.avant }}</td>
+                    <td>{{ ligne.apres }}</td>
+                    <td>{% if ligne.change %}<strong style="color:#b91c1c;">dégradé</strong>{% else %}identique{% endif %}</td>
+                    <td>{{ ligne.commentaire|default:"—" }}</td>
+                    <td>{% if ligne.montant %}{{ ligne.montant|floatformat:2 }} £{% else %}—{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p style="margin-top:14px;font-size:12px;color:#475569;">
+            Dépôt initial : {{ depot.montant_initial|default:"—" }} £ —
+            retenu : {{ depot.montant_retenu|default:0|floatformat:2 }} £ —
+            restitué : {{ depot.montant_restitue|default:0|floatformat:2 }} £
+        </p>
+    {% endif %}
+</div>
+{% endblock %}

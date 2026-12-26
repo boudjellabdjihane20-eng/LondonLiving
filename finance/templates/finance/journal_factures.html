@@ -1,0 +1,61 @@
+{% extends "finance/base.html" %}
+{% block content %}
+<div class="card">
+    <h2>Journal des factures</h2>
+    <form method="get" class="grille2">
+        <div><label>Recherche (facture, contrat, étudiant, chambre)</label>
+            <input class="champ" type="text" name="q" value="{{ q }}" placeholder="FAC-2026-001, Benali, D-A101"></div>
+        <div><label>Statut</label>
+            <select class="champ" name="statut">
+                <option value="">Tous</option>
+                {% for valeur, libelle in statuts %}
+                    <option value="{{ valeur }}" {% if statut == valeur %}selected{% endif %}>{{ libelle }}</option>
+                {% endfor %}
+            </select></div>
+        <div><label>Date limite du</label><input class="champ" type="date" name="du" value="{{ du }}"></div>
+        <div><label>au</label><input class="champ" type="date" name="au" value="{{ au }}"></div>
+        <div><button class="btn" type="submit">Filtrer</button>
+             <a class="btn btn-clair" href="{% url 'journal_factures_m3' %}">Réinitialiser</a></div>
+    </form>
+    <div class="kpis" style="margin-top:16px;">
+        <div class="kpi"><div>Factures</div><strong>{{ page.paginator.count }}</strong></div>
+        <div class="kpi"><div>Total facturé</div><strong>{{ total|floatformat:2 }} £</strong></div>
+        <div class="kpi vert"><div>Encaissé</div><strong>{{ regle|floatformat:2 }} £</strong></div>
+        <div class="kpi rouge"><div>Solde</div><strong>{{ solde|floatformat:2 }} £</strong></div>
+    </div>
+    {% if page.object_list %}
+    <table>
+        <thead><tr><th>Facture</th><th>Contrat</th><th>Étudiant(s)</th><th>Chambre</th><th>Période</th><th>Limite</th><th>Montant</th><th>Payé</th><th>Solde</th><th>Statut</th><th>Actions</th></tr></thead>
+        <tbody>
+            {% for ligne in page.object_list %}
+            <tr>
+                <td>{{ ligne.facture.numero }}</td>
+                <td>{{ ligne.facture.echeance.accord.numero }}</td>
+                <td>{% for etu in ligne.facture.echeance.accord.occupants.all %}{{ etu.prenom }} {{ etu.nom }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+                <td>{{ ligne.facture.echeance.accord.chambre.code }}</td>
+                <td>{{ ligne.facture.echeance.periode_debut|date:"d/m/Y" }} → {{ ligne.facture.echeance.periode_fin|date:"d/m/Y" }}</td>
+                <td>{{ ligne.facture.date_limite|date:"d/m/Y" }}</td>
+                <td>{{ ligne.facture.montant_total|floatformat:2 }} £</td>
+                <td>{{ ligne.somme_payee|floatformat:2 }} £</td>
+                <td>{{ ligne.solde_restant|floatformat:2 }} £</td>
+                <td>{{ ligne.facture.get_statut_display }}</td>
+                <td>
+                    <a class="btn btn-clair" href="{% url 'facture_imprimable_m3' ligne.facture.pk %}">Document</a>
+                    <a class="btn" href="{% url 'enregistrer_paiement' ligne.facture.pk %}">Encaisser</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% if page.has_other_pages %}
+    <p class="pagination">
+        {% if page.has_previous %}<a class="btn btn-clair" href="?page={{ page.previous_page_number }}&q={{ q }}&statut={{ statut }}">← Précédent</a>{% endif %}
+        Page {{ page.number }} / {{ page.paginator.num_pages }}
+        {% if page.has_next %}<a class="btn btn-clair" href="?page={{ page.next_page_number }}&q={{ q }}&statut={{ statut }}">Suivant →</a>{% endif %}
+    </p>
+    {% endif %}
+    {% else %}
+        <p class="vide">Aucune facture ne correspond à cette recherche.</p>
+    {% endif %}
+</div>
+{% endblock %}

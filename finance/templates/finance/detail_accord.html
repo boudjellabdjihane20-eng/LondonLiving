@@ -153,7 +153,11 @@
                         {% elif constat.signe_bailleur or constat.signe_locataire %}partiel
                         {% else %}non signé{% endif %}
                     </td>
-                    <td><a class="btn btn-clair" href="{% url 'etat_des_lieux_m3' accord.pk %}?type={{ constat.type_etat }}&constat={{ constat.pk }}">Ouvrir</a></td>
+                    <td><a class="btn btn-clair" href="{% url 'etat_des_lieux_m3' accord.pk %}?type={{ constat.type_etat }}&constat={{ constat.pk }}">Ouvrir</a>
+                    <a class="btn btn-clair" href="{% url 'comparer_etats_m3' accord.pk %}">Comparer entrée / sortie</a>
+                    <a class="btn btn-clair" href="{% url 'cloture_dossier_m3' accord.pk %}">Clôturer le dossier</a>
+                    </td>
+
                 </tr>
                 {% endfor %}
             </tbody>

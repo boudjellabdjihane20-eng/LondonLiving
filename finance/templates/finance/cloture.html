@@ -1,0 +1,27 @@
+{% extends "finance/base.html" %}
+{% block content %}
+<a class="btn btn-clair" href="{% url 'detail_accord_m3' accord.pk %}">← Retour au contrat</a>
+<div class="card">
+    <h2>Clôture du dossier — {{ accord.numero }}</h2>
+    <p>Statut : <strong>{{ accord.get_statut_display }}</strong> — impayés : <strong>{{ impayes|floatformat:2 }} £</strong></p>
+    <table>
+        <thead><tr><th>Contrôle</th><th>Résultat</th></tr></thead>
+        <tbody>
+            {% for controle in controles %}
+            <tr>
+                <td>{{ controle.libelle }}</td>
+                <td>{% if controle.ok %}<strong style="color:#16a34a;">✔ conforme</strong>{% else %}<strong style="color:#b91c1c;">✘ à corriger</strong>{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <form method="post" style="margin-top:18px;">
+        {% csrf_token %}
+        {% if pret and accord.statut != "TERMINE" %}
+            <button class="btn btn-vert" type="submit">Clôturer le dossier</button>
+        {% else %}
+            <button class="btn btn-clair" type="button" disabled>Clôture indisponible</button>
+        {% endif %}
+    </form>
+</div>
+{% endblock %}

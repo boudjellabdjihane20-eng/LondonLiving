@@ -1,0 +1,14 @@
+{% extends "finance/base.html" %}
+{% block content %}
+<div class="card">
+    <h2>Annuler un paiement</h2>
+    <p>Paiement de <strong>{{ paiement.montant|floatformat:2 }} £</strong> du {{ paiement.date|date:"d/m/Y" }} ({{ paiement.moyen }}) sur la facture <strong>{{ facture.numero }}</strong>.</p>
+    <p>L'annulation ne supprime rien : le paiement passe au statut « Annulé », le reçu reste, et les statuts de l'échéance sont recalculés.</p>
+    <form method="post">
+        {% csrf_token %}
+        <button class="btn" type="submit">Confirmer l'annulation</button>
+        <a class="btn btn-clair" href="{% url 'detail_accord_m3' facture.echeance.accord_id %}">Retour</a>
+    </form>
+</div>
+{% endblock %}
+

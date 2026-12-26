@@ -1,4 +1,5 @@
 
+
 import csv
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
@@ -102,14 +103,13 @@ def enregistrer_paiement(request, id_facture):
             paiement = form.save(commit=False)
             paiement.facture = facture
             paiement.save()
-            if paiement.statut == "VALIDE":
-                Recu.objects.get_or_create(
-                    paiement=paiement,
-                    defaults={
-                        "numero": f"REC-{paiement.pk:05d}",
-                        "date_emission": paiement.date,
-                    },
-                )
+            Recu.objects.get_or_create(
+                paiement=paiement,
+                defaults={
+                    "numero": f"REC-{paiement.pk:05d}",
+                    "date_emission": paiement.date,
+                },
+            )
             mettre_a_jour_statuts(facture)
             messages.success(
                 request,
@@ -247,7 +247,6 @@ def changer_statut_accord_m3(request, id_accord):
             messages.error(request, str(erreur))
     return redirect("detail_accord_m3", id_accord=accord.pk)
 
-
 def relance_m3(request, id_echeance):
     echeance = get_object_or_404(
         Echeance.objects.select_related("accord", "accord__chambre")
@@ -271,7 +270,6 @@ def relance_m3(request, id_echeance):
     }
     return render(request, "finance/relance.html", context)
 
-
 LIGNES_ETAT_DES_LIEUX = [
     ("Chambre", "État général de la pièce"),
     ("Chambre", "Lit et matelas"),
@@ -291,13 +289,11 @@ LIGNES_ETAT_DES_LIEUX = [
     ("Portes et serrures", "Ouverture et clé"),
 ]
 
-
 def _date_saisie(valeur):
     try:
         return datetime.strptime(valeur, "%Y-%m-%d").date()
     except (TypeError, ValueError):
         return timezone.localdate()
-
 
 def _entier_saisi(valeur):
     try:
@@ -305,14 +301,12 @@ def _entier_saisi(valeur):
     except (TypeError, ValueError):
         return 0
 
-
 def _montant_saisi(valeur):
     try:
         montant = Decimal(valeur)
     except (TypeError, InvalidOperation):
         return ZERO
     return montant if montant > 0 else ZERO
-
 
 def etat_des_lieux_m3(request, id_accord):
     accord = get_object_or_404(
@@ -412,7 +406,6 @@ def etat_des_lieux_m3(request, id_accord):
     }
     return render(request, "finance/etat_des_lieux.html", context)
 
-
 def generer_echeancier_m3(request, id_accord):
     accord = get_object_or_404(AccordOccupation, pk=id_accord)
     if request.method == "POST":
@@ -425,3 +418,184 @@ def generer_echeancier_m3(request, id_accord):
         else:
             messages.error(request, "Un échéancier existe déjà pour ce contrat.")
     return redirect("detail_accord_m3", id_accord=accord.pk)
+
+def comparer_etats_des_lieux_m3(request, id_accord):
+    accord = get_object_or_404(
+        AccordOccupation.objects.select_related("chambre").prefetch_related("occupants"),
+        pk=id_accord,
+    )
+    entree = accord.etats_des_lieux.filter(type_etat="ENTREE").order_by("-date_constat").first()
+    sortie = accord.etats_des_lieux.filter(type_etat="SORTIE").order_by("-date_constat").first()
+
+    reference = {}
+    if entree:
+        reference = {(ligne.piece, ligne.element): ligne for ligne in entree.lignes.all()}
+
+    lignes = []
+    if sortie:
+        for ligne in sortie.lignes.all():
+            avant = reference.get((ligne.piece, ligne.element))
+            lignes.append({
+                "piece": ligne.piece,
+                "element": ligne.element,
+                "avant": avant.get_etat_display() if avant else "—",
+                "apres": ligne.get_etat_display(),
+                "change": bool(avant) and avant.etat != ligne.etat,
+                "commentaire": ligne.commentaire,
+                "montant": ligne.montant_estime,
+            })
+
+    depot = DepotGarantie.objects.filter(accord=accord).first()
+    impayes = sum((reste_echeance(ech) for ech in accord.echeances.all()), ZERO)
+    return render(request, "finance/comparaison_etats.html", {
+        "accord": accord,
+        "entree": entree,
+        "sortie": sortie,
+        "lignes": lignes,
+        "nb_changes": len([ligne for ligne in lignes if ligne["change"]]),
+        "total_dommages": sortie.total_dommages if sortie else ZERO,
+        "depot": depot,
+        "restitution": depot_a_restituer(depot, impayes),
+    })
+
+def cloture_dossier_m3(request, id_accord):
+    accord = get_object_or_404(AccordOccupation, pk=id_accord)
+    entree = accord.etats_des_lieux.filter(type_etat="ENTREE").order_by("-date_constat").first()
+    sortie = accord.etats_des_lieux.filter(type_etat="SORTIE").order_by("-date_constat").first()
+    depot = DepotGarantie.objects.filter(accord=accord).first()
+    impayes = sum((reste_echeance(ech) for ech in accord.echeances.all()), ZERO)
+
+    controles = [
+        {"libelle": "État des lieux d'entrée enregistré", "ok": entree is not None},
+        {"libelle": "État des lieux de sortie enregistré", "ok": sortie is not None},
+        {"libelle": "Clés remises au départ", "ok": sortie is not None and sortie.nb_cles > 0},
+        {"libelle": "Sortie signée par les deux parties",
+         "ok": sortie is not None and sortie.signe_bailleur and sortie.signe_locataire},
+        {"libelle": "Aucune échéance impayée", "ok": impayes <= ZERO},
+        {"libelle": "Dépôt de garantie traité",
+         "ok": depot is None or depot.montant_restitue is not None},
+    ]
+    pret = all(controle["ok"] for controle in controles)
+
+    if request.method == "POST":
+        if not pret:
+            messages.error(request, "Clôture impossible : des contrôles ne sont pas satisfaits.")
+        elif accord.statut == "TERMINE":
+            messages.info(request, "Ce dossier est déjà clôturé.")
+        else:
+            try:
+                changer_statut(accord, "TERMINE")
+            except ValueError as erreur:
+                messages.error(request, str(erreur))
+            else:
+                messages.success(request, f"Dossier {accord.numero} clôturé.")
+                return redirect("detail_accord_m3", id_accord=accord.pk)
+
+    return render(request, "finance/cloture.html", {
+        "accord": accord,
+        "controles": controles,
+        "pret": pret,
+        "impayes": impayes,
+        "depot": depot,
+        "sortie": sortie,
+    })
+
+def journal_factures_m3(request):
+    q = request.GET.get("q", "").strip()
+    statut = request.GET.get("statut", "").strip()
+    du = request.GET.get("du", "").strip()
+    au = request.GET.get("au", "").strip()
+
+    factures = (
+        Facture.objects.select_related("echeance__accord__chambre")
+        .prefetch_related("echeance__accord__occupants", "paiements")
+        .order_by("-date_limite")
+    )
+    if q:
+        factures = factures.filter(
+            Q(numero__icontains=q)
+            | Q(echeance__accord__numero__icontains=q)
+            | Q(echeance__accord__occupants__nom__icontains=q)
+            | Q(echeance__accord__occupants__prenom__icontains=q)
+            | Q(echeance__accord__chambre__code__icontains=q)
+        ).distinct()
+    if statut:
+        factures = factures.filter(statut=statut)
+    if du:
+        factures = factures.filter(date_limite__gte=_date_saisie(du))
+    if au:
+        factures = factures.filter(date_limite__lte=_date_saisie(au))
+
+    lignes = [ligne_facture(facture) for facture in factures]
+    total = sum((ligne["facture"].montant_total for ligne in lignes), ZERO)
+    regle = sum((ligne["somme_payee"] for ligne in lignes), ZERO)
+    page = Paginator(lignes, 25).get_page(request.GET.get("page"))
+
+    return render(request, "finance/journal_factures.html", {
+        "page": page,
+        "q": q,
+        "statut": statut,
+        "du": du,
+        "au": au,
+        "statuts": Facture._meta.get_field("statut").choices,
+        "total": total,
+        "regle": regle,
+        "solde": total - regle,
+    })
+
+def facture_imprimable_m3(request, id_facture):
+    facture = get_object_or_404(
+        Facture.objects.select_related("echeance__accord__chambre")
+        .prefetch_related("echeance__accord__occupants"),
+        pk=id_facture,
+    )
+    paiements = facture.paiements.filter(statut="VALIDE").order_by("date")
+    regle = sum((paiement.montant for paiement in paiements), ZERO)
+    return render(request, "finance/facture_imprimable.html", {
+        "facture": facture,
+        "accord": facture.echeance.accord,
+        "paiements": paiements,
+        "regle": regle,
+        "solde": facture.montant_total - regle,
+        "aujourd_hui": timezone.localdate(),
+    })
+
+def annuler_paiement_m3(request, id_paiement):
+    paiement = get_object_or_404(
+        Paiement.objects.select_related("facture__echeance"), pk=id_paiement
+    )
+    if request.method == "POST":
+        if paiement.statut == "ANNULE":
+            messages.info(request, "Ce paiement est déjà annulé.")
+        else:
+            paiement.statut = "ANNULE"
+            paiement.save(update_fields=["statut"])
+            mettre_a_jour_statuts(paiement.facture)
+            messages.success(
+                request,
+                "Paiement de {} £ du {} annulé : le reçu et l'historique sont conservés.".format(
+                    paiement.montant, paiement.date.strftime("%d/%m/%Y")
+                ),
+            )
+        return redirect("detail_accord_m3", id_accord=paiement.facture.echeance.accord_id)
+
+    return render(request, "finance/annuler_paiement.html", {
+        "paiement": paiement,
+        "facture": paiement.facture,
+    })
+
+def quittance_imprimable_m3(request, id_recu):
+    recu = get_object_or_404(
+        Recu.objects.select_related("paiement__facture__echeance__accord__chambre")
+        .prefetch_related("paiement__facture__echeance__accord__occupants"),
+        pk=id_recu,
+    )
+    paiement = recu.paiement
+    facture = paiement.facture
+    return render(request, "finance/quittance_imprimable.html", {
+        "recu": recu,
+        "paiement": paiement,
+        "facture": facture,
+        "accord": facture.echeance.accord,
+        "aujourd_hui": timezone.localdate(),
+    })

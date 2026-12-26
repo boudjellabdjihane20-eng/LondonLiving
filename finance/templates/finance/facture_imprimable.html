@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Facture {{ facture.numero }}</title>
+<style>
+body{font-family:"Segoe UI",Arial,sans-serif;color:#0f172a;max-width:760px;margin:26px auto;font-size:13px;}
+.barre{position:fixed;top:14px;right:18px;}
+.barre a,.barre button{background:#0f2f5c;color:#fff;border:none;padding:9px 15px;border-radius:7px;cursor:pointer;font-size:13px;text-decoration:none;}
+h1{font-size:19px;color:#0f2f5c;margin:0 0 2px;}
+.sous{color:#475569;font-size:12px;margin-bottom:18px;}
+.duo{display:flex;gap:16px;margin-bottom:16px;}
+.duo>div{flex:1;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;background:#f8fafc;font-size:12px;}
+.duo strong{display:block;color:#0f2f5c;margin-bottom:3px;}
+table{border-collapse:collapse;width:100%;font-size:12px;}
+th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left;}
+th{background:#eef4fb;color:#0f2f5c;}
+.droite{text-align:right;}
+.total td{font-weight:700;background:#f8fafc;}
+.pied{margin-top:24px;font-size:11px;color:#475569;border-top:1px solid #cbd5e1;padding-top:8px;}
+@media print{.barre{display:none;} body{margin:10mm;}}
+</style>
+</head>
+<body>
+<div class="barre"><a href="{% url 'journal_factures_m3' %}">Journal</a><button type="button" onclick="window.print()">Imprimer / PDF</button></div>
+<h1>London Student Living</h1>
+<div class="sous">Facture {{ facture.numero }} — émise le {{ facture.date_emission|date:"d/m/Y" }} — échéance {{ facture.date_limite|date:"d/m/Y" }}</div>
+<div class="duo">
+    <div><strong>Locataire</strong>{% for etu in accord.occupants.all %}{{ etu.prenom }} {{ etu.nom }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</div>
+    <div><strong>Logement</strong>Chambre {{ accord.chambre.code }} — n° {{ accord.chambre.numero }}<br>Contrat {{ accord.numero }}</div>
+    <div><strong>Période</strong>{{ facture.echeance.periode_debut|date:"d/m/Y" }} → {{ facture.echeance.periode_fin|date:"d/m/Y" }}</div>
+</div>
+<table>
+    <thead><tr><th>Désignation</th><th>Référence</th><th class="droite">Montant</th></tr></thead>
+    <tbody>
+        <tr><td>Loyer ({{ accord.periodicite }})</td><td>{{ facture.echeance.periode_debut|date:"d/m/Y" }} → {{ facture.echeance.periode_fin|date:"d/m/Y" }}</td><td class="droite">{{ facture.echeance.montant_du|floatformat:2 }} £</td></tr>
+        {% for paiement in paiements %}
+        <tr><td>Règlement du {{ paiement.date|date:"d/m/Y" }} ({{ paiement.moyen }})</td><td>{{ paiement.reference|default:"—" }}</td><td class="droite">− {{ paiement.montant|floatformat:2 }} £</td></tr>
+        {% endfor %}
+        <tr class="total"><td colspan="2">Total facturé</td><td class="droite">{{ facture.montant_total|floatformat:2 }} £</td></tr>
+        <tr class="total"><td colspan="2">Solde restant dû</td><td class="droite">{{ solde|floatformat:2 }} £</td></tr>
+    </tbody>
+</table>
+<p class="pied">Statut : {{ facture.get_statut_display }} — document généré le {{ aujourd_hui|date:"d/m/Y" }}. Le dépôt de garantie est suivi séparément et n'est pas inclus dans cette facture.</p>
+</body>
+</html>

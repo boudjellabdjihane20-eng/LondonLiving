@@ -26,7 +26,10 @@
             <td>{{ ech.date_exigibilite|date:"d/m/Y" }}</td>
             <td>{{ ech.montant_du|floatformat:2 }}</td>
             <td><span class="pill pill-{{ ech.statut|lower }}">{{ ech.get_statut_display }}</span></td>
-            <td><a class="btn btn-clair" href="{% url 'detail_accord_m3' ech.accord_id %}">Voir</a></td>
+            <td>
+                <a class="btn btn-clair" href="{% url 'detail_accord_m3' ech.accord_id %}">Voir</a>
+                <a class="btn" href="{% url 'relance_m3' ech.pk %}">Relancer</a>
+            </td>
         </tr>
         {% endfor %}
     </table>

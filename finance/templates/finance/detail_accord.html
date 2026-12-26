@@ -5,6 +5,8 @@
 <p class="sous">
     <a class="btn btn-clair" href="{% url 'liste_accords_m3' %}">‹ Retour</a>
     <a class="btn" href="{% url 'contrat_imprimable_m3' accord.pk %}">Imprimer / PDF du bail</a>
+    <a class="btn btn-clair" href="{% url 'etat_des_lieux_m3' accord.pk %}?type=ENTREE">État des lieux d'entrée</a>
+    <a class="btn btn-clair" href="{% url 'etat_des_lieux_m3' accord.pk %}?type=SORTIE">État des lieux de sortie</a>
 </p>
 
 <div class="kpis">
@@ -77,18 +79,29 @@
     <h2>Échéances</h2>
     {% if echeances_contrat %}
     <table>
-        <tr><th>Exigibilité</th><th>Période</th><th>Montant dû (£)</th><th>Statut</th></tr>
+        <tr><th>Exigibilité</th><th>Période</th><th>Montant dû (£)</th><th>Statut</th><th>Action</th></tr>
         {% for ech in echeances_contrat %}
         <tr>
             <td>{{ ech.date_exigibilite|date:"d/m/Y" }}</td>
             <td>{{ ech.periode_debut|date:"d/m/Y" }} → {{ ech.periode_fin|date:"d/m/Y" }}</td>
             <td>{{ ech.montant_du|floatformat:2 }}</td>
             <td><span class="pill pill-{{ ech.statut|lower }}">{{ ech.get_statut_display }}</span></td>
+            <td>
+                {% if ech.statut != "PAYE" and ech.date_exigibilite < aujourd_hui %}
+                    <a class="btn" href="{% url 'relance_m3' ech.pk %}">Relancer</a>
+                {% else %}
+                    <span class="vide">—</span>
+                {% endif %}
+            </td>
         </tr>
         {% endfor %}
     </table>
     {% else %}
-        <p class="vide">Aucune échéance générée.</p>
+        <p class="vide">Aucune échéance générée pour ce contrat.</p>
+        <form method="post" action="{% url 'generer_echeancier_m3' accord.pk %}" style="margin-top:10px;">
+            {% csrf_token %}
+            <button class="btn btn-vert" type="submit">Générer l'échéancier automatiquement</button>
+        </form>
     {% endif %}
 </div>
 

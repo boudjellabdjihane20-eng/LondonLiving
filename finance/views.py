@@ -1,5 +1,6 @@
 
 import csv
+from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib import messages
@@ -11,8 +12,10 @@ from django.utils import timezone
 
 from .forms import PaiementForm
 from .models import AccordOccupation, DepotGarantie, Echeance, Facture, Paiement, Recu
-from .service import (changer_statut, ligne_facture, mettre_a_jour_statuts,
-                       solde_restant, transitions_possibles)
+from .service import (changer_statut, depot_a_restituer, echeance_en_retard,
+                       generer_echeancier, ligne_facture, mettre_a_jour_statuts,
+                       montant_retard_total, reste_echeance, solde_restant,
+                       total_paye, transitions_possibles)
 
 ZERO = Decimal("0.00")
 
@@ -201,7 +204,7 @@ def dashboard_m3(request):
             & Q(date_exigibilite__lt=aujourd_hui)
         )
     )
-    montant_retard = echeances_retard.aggregate(t=Sum("montant_du"))["t"] or ZERO
+    montant_retard = montant_retard_total(aujourd_hui)
 
     depots = DepotGarantie.objects.select_related("accord").order_by("statut")
     total_cautions = depots.aggregate(t=Sum("montant_initial"))["t"] or ZERO
@@ -240,4 +243,72 @@ def changer_statut_accord_m3(request, id_accord):
             )
         except ValueError as erreur:
             messages.error(request, str(erreur))
+    return redirect("detail_accord_m3", id_accord=accord.pk)
+
+
+def relance_m3(request, id_echeance):
+    echeance = get_object_or_404(
+        Echeance.objects.select_related("accord", "accord__chambre")
+        .prefetch_related("accord__occupants"),
+        pk=id_echeance,
+    )
+    facture = getattr(echeance, "facture", None)
+    paye = total_paye(facture) if facture is not None else ZERO
+    aujourd_hui = timezone.localdate()
+    jours = (aujourd_hui - echeance.date_exigibilite).days
+
+    context = {
+        "echeance": echeance,
+        "accord": echeance.accord,
+        "facture": facture,
+        "paye": paye,
+        "reste": reste_echeance(echeance),
+        "jours_retard": jours if jours > 0 else 0,
+        "date_edition": aujourd_hui,
+        "date_limite": aujourd_hui + timedelta(days=8),
+    }
+    return render(request, "finance/relance.html", context)
+
+
+def etat_des_lieux_m3(request, id_accord):
+    accord = get_object_or_404(
+        AccordOccupation.objects.select_related("chambre").prefetch_related("occupants"),
+        pk=id_accord,
+    )
+    type_etat = request.GET.get("type", "ENTREE").upper()
+    if type_etat not in ("ENTREE", "SORTIE"):
+        type_etat = "ENTREE"
+
+    depot = DepotGarantie.objects.filter(accord=accord).first()
+    context = {
+        "accord": accord,
+        "type_etat": type_etat,
+        "libelle_type": "Entrée" if type_etat == "ENTREE" else "Sortie",
+        "pieces": [
+            "Chambre", "Salle de bain", "Cuisine", "Entrée / couloir",
+            "Fenêtres", "Portes et serrures",
+        ],
+        "elements": [
+            "Lit et matelas", "Armoire", "Bureau", "Chaise", "Radiateur",
+            "Éclairage", "Prises électriques", "Peinture des murs",
+            "Sol / moquette", "Rideaux",
+        ],
+        "depot_garantie": depot,
+        "depot_restituable": depot_a_restituer(depot),
+        "date_edition": timezone.localdate(),
+    }
+    return render(request, "finance/etat_des_lieux.html", context)
+
+
+def generer_echeancier_m3(request, id_accord):
+    accord = get_object_or_404(AccordOccupation, pk=id_accord)
+    if request.method == "POST":
+        nombre = generer_echeancier(accord)
+        if nombre:
+            messages.success(
+                request,
+                f"{nombre} échéance(s) et facture(s) générées pour le contrat {accord.numero}.",
+            )
+        else:
+            messages.error(request, "Un échéancier existe déjà pour ce contrat.")
     return redirect("detail_accord_m3", id_accord=accord.pk)

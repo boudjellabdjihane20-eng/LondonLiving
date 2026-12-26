@@ -1,3 +1,6 @@
+
+from decimal import Decimal
+
 from django.db import models
 
 
@@ -134,3 +137,90 @@ class DepotGarantie(models.Model):
 
     def __str__(self):
         return f"Dépôt garantie accord {self.accord.numero}"
+
+
+
+class EtatDesLieux(models.Model):
+    """En-tête du constat : un par accord et par type (entrée / sortie)"""
+    TYPE_ENTREE = "ENTREE"
+    TYPE_SORTIE = "SORTIE"
+    TYPES = [
+        (TYPE_ENTREE, "Entrée"),
+        (TYPE_SORTIE, "Sortie"),
+    ]
+
+    accord = models.ForeignKey(
+        AccordOccupation,
+        on_delete=models.CASCADE,
+        related_name="etats_des_lieux",
+    )
+    type_etat = models.CharField(max_length=10, choices=TYPES, default=TYPE_ENTREE)
+    date_constat = models.DateField(verbose_name="Date du constat")
+    releve_electricite = models.CharField(max_length=30, blank=True, verbose_name="Relevé électricité")
+    releve_eau = models.CharField(max_length=30, blank=True, verbose_name="Relevé eau")
+    nb_cles = models.PositiveSmallIntegerField(default=0, verbose_name="Nombre de clés remises")
+    observations = models.TextField(blank=True)
+    signe_bailleur = models.BooleanField(default=False)
+    signe_locataire = models.BooleanField(default=False)
+    date_creation = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "État des lieux"
+        verbose_name_plural = "États des lieux"
+        ordering = ["-date_constat", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["accord", "type_etat", "date_constat"],
+                name="unicite_etat_des_lieux",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.get_type_etat_display()} du {self.date_constat:%d/%m/%Y} — accord {self.accord.numero}"
+
+    @property
+    def est_entree(self):
+        return self.type_etat == self.TYPE_ENTREE
+
+    @property
+    def total_dommages(self):
+        return sum((ligne.montant_estime for ligne in self.lignes.all()), Decimal("0.00"))
+
+    @property
+    def montant_retenue(self):
+        return self.total_dommages
+
+class LigneEtatDesLieux(models.Model):
+    """Une ligne du constat : une pièce ou un équipement, avec son état"""
+    CONFORME = "CONFORME"
+    DEGRADE = "DEGRADE"
+    ABSENT = "ABSENT"
+    ETATS = [
+        (CONFORME, "Conforme"),
+        (DEGRADE, "Dégradé"),
+        (ABSENT, "Absent"),
+    ]
+
+    etat_des_lieux = models.ForeignKey(
+        EtatDesLieux,
+        on_delete=models.CASCADE,
+        related_name="lignes",
+    )
+    piece = models.CharField(max_length=60, verbose_name="Pièce")
+    element = models.CharField(max_length=60, verbose_name="Élément")
+    etat = models.CharField(max_length=10, choices=ETATS, default=CONFORME)
+    commentaire = models.CharField(max_length=200, blank=True)
+    montant_estime = models.DecimalField(
+        max_digits=8, decimal_places=2, default=0, verbose_name="Montant estimé (£)"
+    )
+    photo = models.FileField(upload_to="etats_des_lieux/", blank=True, null=True)
+
+    class Meta:
+        verbose_name = "Ligne d'état des lieux"
+        verbose_name_plural = "Lignes d'état des lieux"
+        ordering = ["piece", "element"]
+
+    def __str__(self):
+        return f"{self.piece} — {self.element} : {self.get_etat_display()}"
+
+

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>État des lieux {{ libelle_type }} — {{ accord.numero }}</title>
+<style>
+    body{font-family:"Segoe UI",Arial,sans-serif;color:#0f172a;margin:30px auto;max-width:880px;font-size:13px;line-height:1.45;}
+    .barre{position:fixed;top:14px;right:18px;display:flex;gap:8px;}
+    .barre button,.barre a{background:#0f2f5c;color:#fff;border:none;padding:9px 15px;border-radius:7px;cursor:pointer;font-size:13px;text-decoration:none;}
+    .barre a.alt{background:#eef4fb;color:#0f2f5c;}
+    h1{font-size:17px;text-align:center;margin:0 0 4px;color:#0f2f5c;letter-spacing:.5px;}
+    .soustitre{text-align:center;font-size:12px;color:#475569;margin-bottom:16px;}
+    .entete{display:flex;justify-content:space-between;gap:16px;border:1px solid #cbd5e1;border-radius:8px;padding:12px 14px;background:#f8fafc;}
+    .entete div{font-size:12px;line-height:1.6;}
+    .entete strong{color:#0f2f5c;}
+    h2{font-size:12px;background:#0f2f5c;color:#fff;padding:6px 10px;border-radius:5px;margin:20px 0 8px;letter-spacing:.4px;text-transform:uppercase;}
+    table{border-collapse:collapse;width:100%;font-size:12px;}
+    th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left;}
+    th{background:#eef4fb;color:#0f2f5c;font-size:11px;text-transform:uppercase;letter-spacing:.3px;}
+    td.case{text-align:center;width:70px;}
+    .box{display:inline-block;width:12px;height:12px;border:1.2px solid #334155;border-radius:2px;}
+    .piece td:first-child{background:#f8fafc;font-weight:600;}
+    .lignes{height:54px;}
+    .duo{display:flex;gap:14px;margin-top:10px;}
+    .duo > div{flex:1;}
+    .champ{border-bottom:1px dotted #64748b;display:inline-block;min-width:120px;height:15px;}
+    .signatures{display:flex;gap:26px;margin-top:34px;}
+    .signatures div{flex:1;border-top:1px solid #0f172a;padding-top:6px;text-align:center;font-size:11px;}
+    .note{background:#fffbeb;border:1px solid #fcd34d;color:#92400e;font-size:11px;padding:8px 12px;border-radius:6px;margin-top:16px;}
+    @media print{.barre,.note{display:none;} body{margin:12mm;} h2{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
+</style>
+</head>
+<body>
+<div class="barre">
+    <a class="alt" href="?type={% if type_etat == 'ENTREE' %}SORTIE{% else %}ENTREE{% endif %}">
+        Basculer en {% if type_etat == 'ENTREE' %}sortie{% else %}entrée{% endif %}
+    </a>
+    <a class="alt" href="{% url 'detail_accord_m3' accord.pk %}">Contrat</a>
+    <button onclick="window.print()">Imprimer / PDF</button>
+</div>
+
+<h1>ÉTAT DES LIEUX D'{{ libelle_type|upper }}</h1>
+<p class="soustitre">London Student Living — Contrat {{ accord.numero }}</p>
+
+<div class="entete">
+    <div>
+        <strong>Logement</strong><br>
+        Chambre {{ accord.chambre.code }} — n° {{ accord.chambre.numero }}<br>
+        Période : {{ accord.date_debut|date:"d/m/Y" }} au {{ accord.date_fin|date:"d/m/Y" }}
+    </div>
+    <div>
+        <strong>Locataire(s)</strong><br>
+        {% for etu in accord.occupants.all %}
+            {{ etu.prenom }} {{ etu.nom }}<br>
+        {% empty %}
+            non renseigné<br>
+        {% endfor %}
+    </div>
+    <div>
+        <strong>Date du constat</strong><br>
+        {{ date_edition|date:"d/m/Y" }}<br>
+        Type : {{ libelle_type }}
+    </div>
+</div>
+
+<h2>1. Pièces et équipements</h2>
+<table>
+    <tr>
+        <th>Élément</th>
+        <th class="case">Conforme</th>
+        <th class="case">Dégradé</th>
+        <th class="case">Absent</th>
+        <th style="width:34%;">Observations</th>
+    </tr>
+    {% for piece in pieces %}
+    <tr class="piece">
+        <td><strong>{{ piece }}</strong></td>
+        <td class="case"><span class="box"></span></td>
+        <td class="case"><span class="box"></span></td>
+        <td class="case"><span class="box"></span></td>
+        <td></td>
+    </tr>
+    {% endfor %}
+    {% for element in elements %}
+    <tr>
+        <td>{{ element }}</td>
+        <td class="case"><span class="box"></span></td>
+        <td class="case"><span class="box"></span></td>
+        <td class="case"><span class="box"></span></td>
+        <td></td>
+    </tr>
+    {% endfor %}
+</table>
+
+<h2>2. Relevés et remise des accès</h2>
+<div class="duo">
+    <div>Compteur électricité : <span class="champ"></span></div>
+    <div>Compteur eau : <span class="champ"></span></div>
+</div>
+<div class="duo">
+    <div>Nombre de clés remises : <span class="champ"></span></div>
+    <div>Badge / carte d'accès : <span class="champ"></span></div>
+</div>
+
+<h2>3. Dommages constatés et retenue sur dépôt</h2>
+<table>
+    <tr>
+        <th style="width:62%;">Description du dommage ou objet manquant</th>
+        <th>Montant estimé (£)</th>
+    </tr>
+    <tr class="lignes"><td></td><td></td></tr>
+    <tr class="lignes"><td></td><td></td></tr>
+    <tr class="lignes"><td></td><td></td></tr>
+    <tr>
+        <td style="text-align:right;"><strong>Total des dommages</strong></td>
+        <td><strong><span class="champ"></span></strong></td>
+    </tr>
+</table>
+<div class="duo">
+    <div>Dépôt de garantie : {{ depot_garantie.montant_initial|floatformat:2|default:"—" }} £</div>
+    <div>Montant à restituer : <span class="champ"></span> £</div>
+</div>
+
+<h2>4. Observations générales</h2>
+<table>
+    <tr class="lignes"><td></td></tr>
+    <tr class="lignes"><td></td></tr>
+</table>
+
+<div class="signatures">
+    <div>Le bailleur<br>London Student Living</div>
+    <div>Le locataire<br>{% for etu in accord.occupants.all %}{{ etu.prenom }} {{ etu.nom }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+</div>
+
+<p class="note">
+    Document à imprimer, compléter et signer lors de la remise ou de la restitution des clés.
+    L'enregistrement en base (date, commentaires, montant des dommages) dépend du modèle
+    <em>EtatDesLieux</em> fourni par le module Base de données.
+</p>
+</body>
+</html>

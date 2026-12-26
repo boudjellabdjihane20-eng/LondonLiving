@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Relance {{ facture.numero|default:"loyer" }}</title>
+<style>
+    body{font-family:"Segoe UI",Arial,sans-serif;color:#0f172a;margin:36px auto;max-width:780px;font-size:14px;line-height:1.55;}
+    .barre{position:fixed;top:14px;right:18px;display:flex;gap:8px;}
+    .barre button,.barre a{background:#0f2f5c;color:#fff;border:none;padding:9px 15px;border-radius:7px;cursor:pointer;font-size:13px;text-decoration:none;}
+    .barre a.alt{background:#eef4fb;color:#0f2f5c;}
+    .entete{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0f2f5c;padding-bottom:12px;}
+    .expediteur strong{color:#0f2f5c;font-size:15px;}
+    .expediteur p{margin:2px 0;font-size:12px;color:#475569;}
+    .date{font-size:13px;color:#475569;}
+    .destinataire{margin:26px 0 22px 55%;font-size:13px;line-height:1.55;}
+    h1{font-size:16px;margin:22px 0 6px;color:#0f2f5c;}
+    .objet{background:#f1f5f9;border-left:4px solid #0f2f5c;padding:9px 14px;margin:14px 0 20px;font-size:14px;}
+    table{border-collapse:collapse;width:100%;margin:14px 0;font-size:13px;}
+    th,td{border:1px solid #cbd5e1;padding:7px 9px;text-align:left;}
+    th{background:#eef4fb;color:#0f2f5c;}
+    .total td{background:#fef2f2;font-weight:700;}
+    .signature{margin-top:48px;display:flex;justify-content:flex-end;}
+    .signature div{width:38%;border-top:1px solid #0f172a;padding-top:6px;text-align:center;font-size:12px;}
+    .mention{margin-top:26px;font-size:11px;color:#64748b;border-top:1px solid #e2e8f0;padding-top:8px;}
+    @media print{.barre{display:none;} body{margin:12mm;}}
+</style>
+</head>
+<body>
+<div class="barre">
+    <a class="alt" href="{% url 'detail_accord_m3' accord.pk %}">Retour au contrat</a>
+    <button onclick="window.print()">Imprimer / PDF</button>
+</div>
+
+<div class="entete">
+    <div class="expediteur">
+        <strong>London Student Living</strong>
+        <p>Service financier — Résidences étudiantes</p>
+        <p>Londres, Royaume-Uni</p>
+        <p>finance@londonstudentliving.co.uk</p>
+    </div>
+    <div class="date">Le {{ date_edition|date:"d/m/Y" }}</div>
+</div>
+
+<div class="destinataire">
+    {% for etu in accord.occupants.all %}
+        <div>{{ etu.prenom }} {{ etu.nom }}</div>
+    {% empty %}
+        <div>Locataire</div>
+    {% endfor %}
+    <div>Chambre {{ accord.chambre.code }} — n° {{ accord.chambre.numero }}</div>
+    <div>Contrat {{ accord.numero }}</div>
+</div>
+
+<h1>OBJET : RELANCE POUR LOYER IMPAYÉ</h1>
+
+<div class="objet">
+    <strong>Référence :</strong> échéance du {{ echeance.date_exigibilite|date:"d/m/Y" }}
+    {% if facture %} — facture {{ facture.numero }}{% endif %}
+</div>
+
+<p>Madame, Monsieur,</p>
+
+<p>
+    Sauf erreur de notre part, le loyer relatif à la période du
+    {{ echeance.periode_debut|date:"d/m/Y" }} au {{ echeance.periode_fin|date:"d/m/Y" }}
+    n'a pas été intégralement réglé à ce jour.
+</p>
+
+<table>
+    <tr>
+        <th>Montant dû</th>
+        <th>Montant déjà réglé</th>
+        <th>Solde restant</th>
+    </tr>
+    <tr>
+        <td>{{ echeance.montant_du|floatformat:2 }} £</td>
+        <td>{{ paye|floatformat:2 }} £</td>
+        <td><strong>{{ reste|floatformat:2 }} £</strong></td>
+    </tr>
+    <tr class="total">
+        <td colspan="2">Retard constaté</td>
+        <td>{{ jours_retard }} jour{{ jours_retard|pluralize }}</td>
+    </tr>
+</table>
+
+<p>
+    Nous vous invitons à procéder au règlement du solde restant de
+    <strong>{{ reste|floatformat:2 }} £</strong> au plus tard le
+    <strong>{{ date_limite|date:"d/m/Y" }}</strong>, soit dans un délai de huit jours.
+</p>
+
+<p>
+    À défaut de règlement dans ce délai, les sommes dues pourront être imputées
+    sur le dépôt de garantie conformément aux conditions du contrat {{ accord.numero }},
+    et le dossier pourra être transmis au service contentieux.
+</p>
+
+<p>
+    Si ce paiement a été effectué récemment, nous vous prions de bien vouloir
+    ignorer ce courrier et de nous transmettre votre justificatif de virement.
+</p>
+
+<p>Nous restons à votre disposition pour toute question.</p>
+
+<div class="signature">
+    <div>Le Service financier<br>London Student Living</div>
+</div>
+
+<p class="mention">
+    Document généré automatiquement le {{ date_edition|date:"d/m/Y" }} —
+    contrat {{ accord.numero }} — chambre {{ accord.chambre.code }}.
+</p>
+</body>
+</html>

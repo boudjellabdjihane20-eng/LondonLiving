@@ -1,126 +1,173 @@
 {% extends "finance/base.html" %}
-{% block title %}Contrat {{ accord.numero }}{% endblock %}
 {% block content %}
-<h1>Contrat n°{{ accord.numero }}</h1>
-<p class="sous">
+
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
     <a class="btn btn-clair" href="{% url 'liste_accords_m3' %}">‹ Retour</a>
-    <a class="btn" href="{% url 'contrat_imprimable_m3' accord.pk %}">Imprimer / PDF du bail</a>
+    <a class="btn" href="{% url 'contrat_imprimable_m3' accord.pk %}" target="_blank">Imprimer / PDF du bail</a>
     <a class="btn btn-clair" href="{% url 'etat_des_lieux_m3' accord.pk %}?type=ENTREE">État des lieux d'entrée</a>
     <a class="btn btn-clair" href="{% url 'etat_des_lieux_m3' accord.pk %}?type=SORTIE">État des lieux de sortie</a>
-</p>
+    <a class="btn btn-clair" href="{% url 'comparer_etats_m3' accord.pk %}">Comparer entrée / sortie</a>
+    <a class="btn btn-clair" href="{% url 'cloture_dossier_m3' accord.pk %}">Clôturer le dossier</a>
+</div>
+
+<h2>Contrat n°{{ accord.numero }}</h2>
 
 <div class="kpis">
-    <div class="kpi"><span>Total facturé</span><strong>{{ total_du|floatformat:2 }} £</strong></div>
-    <div class="kpi vert"><span>Total encaissé</span><strong>{{ total_regle|floatformat:2 }} £</strong></div>
-    <div class="kpi {% if total_solde > 0 %}rouge{% endif %}"><span>Solde restant</span><strong>{{ total_solde|floatformat:2 }} £</strong></div>
+    <div class="kpi">
+        <div>Total facturé</div>
+        <strong>{{ total_du|floatformat:2 }} £</strong>
+    </div>
+    <div class="kpi vert">
+        <div>Total encaissé</div>
+        <strong>{{ total_regle|floatformat:2 }} £</strong>
+    </div>
+    <div class="kpi rouge">
+        <div>Solde restant</div>
+        <strong>{{ total_solde|floatformat:2 }} £</strong>
+    </div>
 </div>
 
 <div class="grille2">
     <div class="card">
-        <h2>Informations du bail</h2>
-        <p><strong>Statut :</strong> <span class="pill pill-{{ accord.statut|lower }}">{{ accord.get_statut_display }}</span></p>
+        <h3>Informations du bail</h3>
+        <p><strong>Statut :</strong>
+            <span class="pill pill-{{ accord.statut|lower }}">{{ accord.get_statut_display }}</span>
+        </p>
         {% if transitions %}
-        <form method="post" action="{% url 'changer_statut_accord_m3' accord.pk %}" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px;">
-            {% csrf_token %}
-            {% for code, libelle in transitions %}
-                <button class="btn btn-clair" type="submit" name="statut" value="{{ code }}">Passer à {{ libelle }}</button>
+        <p>
+            {% for nouveau in transitions %}
+            <form method="post" action="{% url 'changer_statut_accord_m3' accord.pk %}" style="display:inline;">
+                {% csrf_token %}
+                <input type="hidden" name="statut" value="{{ nouveau }}">
+                <button class="btn btn-clair" type="submit">Passer à
+                    {% if nouveau == "ENVOYE" %}Envoyé{% elif nouveau == "ACCEPTE" %}Accepté{% elif nouveau == "ACTIF" %}Actif{% elif nouveau == "TERMINE" %}Terminé{% elif nouveau == "ANNULE" %}Annulé{% elif nouveau == "EN_ATTENTE" %}En attente{% else %}{{ nouveau }}{% endif %}
+                </button>
+            </form>
             {% endfor %}
-        </form>
+        </p>
         {% endif %}
         <p><strong>Chambre :</strong> {{ accord.chambre.code }} (n° {{ accord.chambre.numero }})</p>
         <p><strong>Période :</strong> {{ accord.date_debut|date:"d/m/Y" }} → {{ accord.date_fin|date:"d/m/Y" }}</p>
         <p><strong>Loyer :</strong> {{ accord.loyer_convenu|floatformat:2 }} £ ({{ accord.periodicite }})</p>
         <p><strong>Dépôt prévu :</strong> {{ accord.depot_prevu|floatformat:2 }} £</p>
         <p><strong>Créé le :</strong> {{ accord.date_creation|date:"d/m/Y H:i" }}</p>
+        <p>
+            <a class="btn btn-clair" href="{% url 'generer_echeancier_m3' accord.pk %}">Générer l'échéancier</a>
+        </p>
     </div>
+
     <div class="card">
-        <h2>Occupants</h2>
-        {% if accord.occupants.all %}
-            <ul>
-                {% for etu in accord.occupants.all %}
-                    <li>{{ etu.prenom }} {{ etu.nom }} — n° {{ etu.numero_etudiant }}</li>
-                {% endfor %}
-            </ul>
+        <h3>Occupants</h3>
+        <ul>
+            {% for occupant in accord.occupants.all %}
+            <li>{{ occupant.prenom }} {{ occupant.nom }} — n° {{ occupant.numero }}</li>
+            {% empty %}
+            <li class="vide">Aucun occupant enregistré.</li>
+            {% endfor %}
+        </ul>
+
+        <h3 style="margin-top:20px;">Dépôt de garantie</h3>
+        {% if depot_garantie %}
+            <p><strong>Statut :</strong> {{ depot_garantie.get_statut_display }}</p>
+            <p><strong>Montant initial :</strong> {{ depot_garantie.montant_initial|floatformat:2 }} £</p>
+            <p><strong>Encaissé le :</strong> {{ depot_garantie.date_encaissement|date:"d/m/Y"|default:"—" }}</p>
+            <p><strong>Retenu :</strong> {{ depot_garantie.montant_retenu|default:0|floatformat:2 }} £</p>
+            <p><strong>Restitué :</strong> {{ depot_garantie.montant_restitue|default:0|floatformat:2 }} £</p>
+            {% if depot_garantie.motif_retenue %}
+            <p><strong>Motif de retenue :</strong> {{ depot_garantie.motif_retenue }}</p>
+            {% endif %}
         {% else %}
-            <p class="vide">Aucun étudiant associé.</p>
+            <p class="vide">Aucun dépôt de garantie.</p>
         {% endif %}
     </div>
 </div>
 
 <div class="card">
-    <h2>Factures et soldes</h2>
+    <h3>Factures et soldes</h3>
     {% if factures_solde %}
     <table>
-        <tr><th>Facture</th><th>Limite</th><th>Montant (£)</th><th>Payé (£)</th><th>Solde (£)</th><th>Statut</th><th>Action</th></tr>
-        {% for item in factures_solde %}
-        <tr>
-            <td>{{ item.facture.numero }}</td>
-            <td>{{ item.facture.date_limite|date:"d/m/Y" }}</td>
-            <td>{{ item.facture.montant_total|floatformat:2 }}</td>
-            <td>{{ item.somme_payee|floatformat:2 }}</td>
-            <td><strong>{{ item.solde_restant|floatformat:2 }}</strong></td>
-            <td><span class="pill pill-{{ item.facture.statut|lower }}">{{ item.facture.get_statut_display }}</span></td>
-            <td>
-                {% if item.solde_restant > 0 %}
-                    <a class="btn btn-vert" href="{% url 'enregistrer_paiement_m3' item.facture.pk %}">Encaisser</a>
-                {% else %}
-                    <span class="vide">Soldée</span>
-                {% endif %}
-            </td>
-        </tr>
-        {% endfor %}
+        <thead>
+            <tr>
+                <th>Facture</th><th>Limite</th><th>Montant (£)</th><th>Payé (£)</th>
+                <th>Solde (£)</th><th>Statut</th><th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for ligne in factures_solde %}
+            <tr>
+                <td>{{ ligne.facture.numero }}</td>
+                <td>{{ ligne.facture.date_limite|date:"d/m/Y" }}</td>
+                <td>{{ ligne.facture.montant_total|floatformat:2 }}</td>
+                <td>{{ ligne.somme_payee|floatformat:2 }}</td>
+                <td><strong>{{ ligne.solde_restant|floatformat:2 }}</strong></td>
+                <td><span class="pill pill-{{ ligne.facture.statut|lower }}">{{ ligne.facture.get_statut_display }}</span></td>
+                <td>
+                    <a class="btn btn-vert" href="{% url 'enregistrer_paiement' ligne.facture.pk %}">Encaisser</a>
+                    <a class="btn btn-clair" href="{% url 'facture_imprimable_m3' ligne.facture.pk %}" target="_blank">Document</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
     </table>
     {% else %}
-        <p class="vide">Aucune facture pour ce contrat.</p>
+        <p class="vide">Aucune facture : génère d'abord l'échéancier.</p>
     {% endif %}
 </div>
 
 <div class="card">
-    <h2>Échéances</h2>
+    <h3>Échéances</h3>
     {% if echeances_contrat %}
     <table>
-        <tr><th>Exigibilité</th><th>Période</th><th>Montant dû (£)</th><th>Statut</th><th>Action</th></tr>
-        {% for ech in echeances_contrat %}
-        <tr>
-            <td>{{ ech.date_exigibilite|date:"d/m/Y" }}</td>
-            <td>{{ ech.periode_debut|date:"d/m/Y" }} → {{ ech.periode_fin|date:"d/m/Y" }}</td>
-            <td>{{ ech.montant_du|floatformat:2 }}</td>
-            <td><span class="pill pill-{{ ech.statut|lower }}">{{ ech.get_statut_display }}</span></td>
-            <td>
-                {% if ech.statut != "PAYE" and ech.date_exigibilite < aujourd_hui %}
-                    <a class="btn" href="{% url 'relance_m3' ech.pk %}">Relancer</a>
-                {% else %}
-                    <span class="vide">—</span>
-                {% endif %}
-            </td>
-        </tr>
-        {% endfor %}
+        <thead>
+            <tr><th>Exigibilité</th><th>Période</th><th>Montant dû (£)</th><th>Statut</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+            {% for echeance in echeances_contrat %}
+            <tr>
+                <td>{{ echeance.date_exigibilite|date:"d/m/Y" }}</td>
+                <td>{{ echeance.periode_debut|date:"d/m/Y" }} → {{ echeance.periode_fin|date:"d/m/Y" }}</td>
+                <td>{{ echeance.montant_du|floatformat:2 }}</td>
+                <td><span class="pill pill-{{ echeance.statut|lower }}">{{ echeance.get_statut_display }}</span></td>
+                <td>
+                    {% if echeance.statut != "PAYE" %}
+                    <a class="btn btn-clair" href="{% url 'relance_m3' echeance.pk %}" target="_blank">Relancer</a>
+                    {% else %}—{% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
     </table>
     {% else %}
-        <p class="vide">Aucune échéance générée pour ce contrat.</p>
-        <form method="post" action="{% url 'generer_echeancier_m3' accord.pk %}" style="margin-top:10px;">
-            {% csrf_token %}
-            <button class="btn btn-vert" type="submit">Générer l'échéancier automatiquement</button>
-        </form>
+        <p class="vide">Aucune échéance.</p>
     {% endif %}
 </div>
 
 <div class="card">
-    <h2>Historique des paiements</h2>
+    <h3>Historique des paiements</h3>
     {% if paiements %}
     <table>
-        <tr><th>Date</th><th>Facture</th><th>Montant (£)</th><th>Moyen</th><th>Référence</th><th>Statut</th><th>Reçu</th></tr>
-        {% for p in paiements %}
-        <tr>
-            <td>{{ p.date|date:"d/m/Y" }}</td>
-            <td>{{ p.facture.numero }}</td>
-            <td>{{ p.montant|floatformat:2 }}</td>
-            <td>{{ p.moyen }}</td>
-            <td>{{ p.reference|default:"—" }}</td>
-            <td><span class="pill pill-{{ p.statut|lower }}">{{ p.get_statut_display }}</span></td>
-            <td>{% if p.recu %}{{ p.recu.numero }}{% else %}—{% endif %}</td>
-        </tr>
-        {% endfor %}
+        <thead>
+            <tr><th>Date</th><th>Montant (£)</th><th>Moyen</th><th>Référence</th><th>Statut</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+            {% for paiement in paiements %}
+            <tr>
+                <td>{{ paiement.date|date:"d/m/Y" }}</td>
+                <td>{{ paiement.montant|floatformat:2 }}</td>
+                <td>{{ paiement.moyen }}</td>
+                <td>{{ paiement.reference|default:"—" }}</td>
+                <td><span class="pill pill-{{ paiement.statut|lower }}">{{ paiement.get_statut_display }}</span></td>
+                <td>
+                    {% if paiement.recu %}
+                    <a class="btn btn-clair" href="{% url 'quittance_imprimable_m3' paiement.recu.pk %}" target="_blank">Quittance</a>
+                    {% endif %}
+                    {% if paiement.statut != "ANNULE" %}
+                    <a class="btn btn-clair" href="{% url 'annuler_paiement_m3' paiement.pk %}">Annuler</a>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
     </table>
     {% else %}
         <p class="vide">Aucun paiement enregistré.</p>
@@ -128,57 +175,30 @@
 </div>
 
 <div class="card">
-    <h2>États des lieux</h2>
+    <h3>États des lieux</h3>
     {% if etats_des_lieux %}
-        <table>
-            <thead>
-                <tr>
-                    <th>Type</th>
-                    <th>Date du constat</th>
-                    <th>Lignes</th>
-                    <th>Dommages</th>
-                    <th>Signatures</th>
-                    <th>Action</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for constat in etats_des_lieux %}
-                <tr>
-                    <td><strong>{{ constat.get_type_etat_display }}</strong></td>
-                    <td>{{ constat.date_constat|date:"d/m/Y" }}</td>
-                    <td>{{ constat.lignes.count }}</td>
-                    <td>{{ constat.total_dommages|floatformat:2 }} £</td>
-                    <td>
-                        {% if constat.signe_bailleur and constat.signe_locataire %}complet
-                        {% elif constat.signe_bailleur or constat.signe_locataire %}partiel
-                        {% else %}non signé{% endif %}
-                    </td>
-                    <td><a class="btn btn-clair" href="{% url 'etat_des_lieux_m3' accord.pk %}?type={{ constat.type_etat }}&constat={{ constat.pk }}">Ouvrir</a>
-                    <a class="btn btn-clair" href="{% url 'comparer_etats_m3' accord.pk %}">Comparer entrée / sortie</a>
-                    <a class="btn btn-clair" href="{% url 'cloture_dossier_m3' accord.pk %}">Clôturer le dossier</a>
-                    </td>
-
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+    <table>
+        <thead>
+            <tr><th>Type</th><th>Date du constat</th><th>Lignes</th><th>Dommages</th><th>Signatures</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+            {% for etat in etats_des_lieux %}
+            <tr>
+                <td>{{ etat.get_type_etat_display }}</td>
+                <td>{{ etat.date_constat|date:"d/m/Y" }}</td>
+                <td>{{ etat.lignes.count }}</td>
+                <td>{{ etat.total_dommages|floatformat:2 }} £</td>
+                <td>{% if etat.signe_bailleur and etat.signe_locataire %}complet{% else %}incomplet{% endif %}</td>
+                <td>
+                    <a class="btn btn-clair" href="{% url 'etat_des_lieux_m3' accord.pk %}?type={{ etat.type_etat }}&constat={{ etat.pk }}">Ouvrir</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
     {% else %}
-        <p class="vide">Aucun constat enregistré. Cliquez sur « État des lieux d'entrée » ou « de sortie » en haut de page pour le saisir.</p>
+        <p class="vide">Aucun état des lieux : commence par l'état d'entrée.</p>
     {% endif %}
 </div>
 
-<div class="card">
-    <h2>Dépôt de garantie</h2>
-    {% if depot_garantie %}
-        <p><strong>Statut :</strong> {{ depot_garantie.get_statut_display }}</p>
-        <p><strong>Montant initial :</strong> {{ depot_garantie.montant_initial|floatformat:2 }} £</p>
-        <p><strong>Encaissé le :</strong> {{ depot_garantie.date_encaissement|date:"d/m/Y"|default:"—" }}</p>
-        <p><strong>Retenu :</strong> {{ depot_garantie.montant_retenu|floatformat:2|default:"—" }} £</p>
-        <p><strong>Restitué :</strong> {{ depot_garantie.montant_restitue|floatformat:2|default:"—" }} £</p>
-        <p><strong>Motif de retenue :</strong> {{ depot_garantie.motif_retenue|default:"Aucun" }}</p>
-    {% else %}
-        <p class="vide">Aucun dépôt de garantie enregistré.</p>
-    {% endif %}
-</div>
 {% endblock %}
-
